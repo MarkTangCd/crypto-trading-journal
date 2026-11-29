@@ -3,11 +3,11 @@ id: TASK-88
 title: Prototype the Journal pages
 status: Done
 assignee:
-  - '@myself'
-created_date: '2026-11-13 12:47'
-updated_date: '2026-11-13 13:35'
+  - "@myself"
+created_date: "2026-11-13 12:47"
+updated_date: "2026-11-13 13:35"
 labels:
-  - 'wayfinder:prototype'
+  - "wayfinder:prototype"
 dependencies: []
 references:
   - backlog/docs/doc-7 - Trade-journal-map.md
@@ -17,6 +17,7 @@ ordinal: 88000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+
 ## Question
 
 How should the Journal look and behave, inside DESIGN.md (watchmaker's notebook, paper-pale, mono-forward, no cards, no shadows, lowercase labels)? Build a throwaway prototype through /impeccable (read PRODUCT.md and DESIGN.md first) on a prototype/journal-ui branch, with fake data, and iterate with the trader until one variant is chosen. Pages and pieces to decide:
@@ -28,20 +29,24 @@ How should the Journal look and behave, inside DESIGN.md (watchmaker's notebook,
 - The trade detail page: a link to its entry, or a 'new journal entry' shortcut preselecting that trade.
 
 Resolve with the chosen variant and the decisions it forced; link the branch.
+
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+
 Prototype ready on branch prototype/journal-ui (commit 37adb69, pushed; not for merge). Run: git checkout prototype/journal-ui && devbox run dev, open /journal; switch with ?variant=A|B|C, the bottom-right bar or the arrow keys; 'sim: close a trade' closes the oldest open trade to unlock a review. In-memory seed (7 entries, 18 trades, 4 setups); reload reseeds.
 A ledger: Plans A grammar; /journal single list newest first with hollow/filled glyph for unreviewed/reviewed; picker unfolds inline under the header; entry is one column, symbol as display hero, planned r:r / actual r / net in a line under it; trades → recording → review (locked, dimmed) → footer; setups rows expand in place. Trade detail: one label line under the result.
 B facing pages: /journal is a column table with a state column (to review / n open / reviewed); picker replaces the table (?new=1); entry is a two-page spread, before page hero planned r:r, after page hero actual r with linked trades on top; setups master-detail. Trade detail: a closing 'journal' section.
 C review queue: /journal opens on the to-review count as hero, sections to review / recording / unjournaled (tick trades right there to create) / reviewed by month with actual r; entry hero is actual r, recording | review tabs, review default when ready; setups dense rows expand in place. Trade detail: link in the top bar.
+
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
+
 Trader chose variant B (facing pages) as is, no mix. Settled UX:
 /journal: title 'journal' with 'n entries · m to review' under it; header actions 'setups' and 'new entry →'. Entries as a column table (date with hh:mm in UTC+8 · symbol, plus '· <account>' when not the selected account · side, mixed directions shown as 'short / long' · setups, '—' when none · trades · net pnl · state), newest first, tabular numerals, rows link to the entry. State column: '● to review' (unreviewed, every trade closed), '● n open' (unreviewed, waiting), muted 'reviewed'. Explicit empty state.
 Picker: 'new entry →' (or ?new=1, with ?pick=<tradeId> preselecting) replaces the table on the same page with a picker table: symbol search above, checkbox column, opened · symbol · status · position (side qty @ entry → exit) · pnl ('open' while open); once a trade is ticked, other symbols dim and a line explains the one-symbol lock; footer 'create entry with n trade(s) →' (disabled 'tick at least one trade') and cancel; create jumps to /journal/:id.
@@ -50,4 +55,5 @@ Picker: 'new entry →' (or ?new=1, with ?pick=<tradeId> preselecting) replaces 
 Trade detail: a closing 'journal' section: one row linking to the entry (date, setups, trade count, state) or 'this trade is not in a journal entry.' with 'new journal entry →' opening /journal?new=1&pick=<id>.
 Build note: no popover primitive exists in components/ui; the setups multi-select needs one (or a native-ish dropdown) in the build.
 Prototype (all three variants): branch prototype/journal-ui, commit 37adb69, not for merge.
+
 <!-- SECTION:FINAL_SUMMARY:END -->

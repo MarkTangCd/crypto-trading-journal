@@ -1,11 +1,11 @@
 ---
 id: TASK-61
-title: 'Trade procedures: list, get, hand-edit'
+title: "Trade procedures: list, get, hand-edit"
 status: Done
 assignee:
-  - '@myself'
-created_date: '2026-11-04 12:43'
-updated_date: '2026-11-05 11:55'
+  - "@myself"
+created_date: "2026-11-04 12:43"
+updated_date: "2026-11-05 11:55"
 labels:
   - ready-for-agent
 dependencies:
@@ -18,11 +18,15 @@ ordinal: 61000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+
 Spec doc-4 section tRPC surface → trade. New namespace alongside the old transaction namespace (removed by the removal task). No create, close, delete, getFormDefaults or getTradingPairs.
+
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
+
 <!-- AC:BEGIN -->
+
 - [x] #1 trade.list({ accountId, status? }) returns trades open first then openTime desc; trade.get({ id }) returns one trade or NOT_FOUND
 - [x] #2 trade.update({ id, stopLossPrice?, takeProfitPrice?, openTime? }) enforces the hand-edit rules through updateTradeByHand and throws BAD_REQUEST otherwise; prices validated as decimal strings, openTime as ms
 - [x] #3 server/trade.test.ts exercises the three procedures via appRouter.createCaller with the vi.mock pattern from server/transaction.test.ts
@@ -32,6 +36,7 @@ Spec doc-4 section tRPC surface → trade. New namespace alongside the old trans
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
+
 1. routers.ts: new trade namespace next to transaction.
    - list({ accountId, status?: open|closed }) -> requireOwnedAccount then listTrades.
    - get({ id }) -> getTradeById or TRPCError NOT_FOUND.
@@ -43,6 +48,7 @@ Spec doc-4 section tRPC surface → trade. New namespace alongside the old trans
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
+
 New trade tRPC namespace alongside transaction (spec doc-4, tRPC surface -> trade).
 
 - trade.list({ accountId, status? }): ownership check (FORBIDDEN) then listTrades (open first, openTime desc).

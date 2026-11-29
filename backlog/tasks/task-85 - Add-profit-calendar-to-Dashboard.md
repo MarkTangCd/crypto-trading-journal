@@ -3,9 +3,9 @@ id: TASK-85
 title: Add profit calendar to Dashboard
 status: Done
 assignee:
-  - '@myself'
-created_date: '2026-11-13 09:00'
-updated_date: '2026-11-13 09:26'
+  - "@myself"
+created_date: "2026-11-13 09:00"
+updated_date: "2026-11-13 09:26"
 labels: []
 dependencies: []
 ordinal: 85000
@@ -14,11 +14,15 @@ ordinal: 85000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+
 Give the trader a month-at-a-glance review of realized results. The Dashboard gains a Profit calendar: a month grid of Daily PnL (see GLOSSARY.md) for the selected linked account. Numbers are the design: signed figures in win/loss ink, no heatmap fills, no new panels.
+
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
+
 <!-- AC:BEGIN -->
+
 - [x] #1 Daily PnL = sum of realizedPnlUsd of closed trades bucketed by UTC+8 closeTime day, same bucketing as the Trades page; open trades are excluded
 - [x] #2 New tRPC query stats.dailyPnl({ accountId }) returns every day with closed trades as { day: yyyy-mm-dd, pnlUsd, tradeCount }; aggregation lives in server/db.ts, sums with decimal, filters by userId
 - [x] #3 Vitest covers the aggregation: UTC+8 day boundary, multiple trades on one day, open trades ignored, empty account
@@ -35,6 +39,7 @@ Give the trader a month-at-a-glance review of realized results. The Dashboard ga
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
+
 1. shared/time.ts: add utc8DayKey(ts) -> 'yyyy-mm-dd' (UTC+8), with a case in shared/time.test.ts
 2. server/db.ts: add getDailyPnl(accountId, userId) -> { day, pnlUsd, tradeCount }[] ascending by day; built on listTrades, closed trades only, bucketed by utc8DayKey(closeTime ?? openTime), summed with decimal
 3. server/routers.ts: add stats.dailyPnl({ accountId }) behind requireOwnedAccount
@@ -48,6 +53,7 @@ Give the trader a month-at-a-glance review of realized results. The Dashboard ga
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
+
 Add a Profit calendar to the Dashboard showing Daily PnL per UTC+8 close day.
 
 - shared/time.ts: utc8DayKey(ts) -> yyyy-mm-dd, used as bucket key and URL anchor
@@ -58,4 +64,5 @@ Add a Profit calendar to the Dashboard showing Daily PnL per UTC+8 close day.
 - Below the sm breakpoint cells show whole-dollar PnL without the trade count so seven columns fit
 
 Tests: shared/time.test.ts, server/trade.db.test.ts (day boundary, multi-trade day, open ignored, empty, user scope), server/trade.test.ts (router). npm run check and full npm run test pass; verified visually on a seeded temp DB at desktop and 390px.
+
 <!-- SECTION:FINAL_SUMMARY:END -->

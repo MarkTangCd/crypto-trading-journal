@@ -5,9 +5,9 @@ title: >-
   getRecentTrades
 status: Done
 assignee:
-  - '@myself'
-created_date: '2026-11-04 12:43'
-updated_date: '2026-11-05 12:21'
+  - "@myself"
+created_date: "2026-11-04 12:43"
+updated_date: "2026-11-05 12:21"
 labels:
   - ready-for-agent
 dependencies:
@@ -20,15 +20,19 @@ ordinal: 62000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+
 Spec doc-4 section Review agent. The per-trade AI review stays (decision-2) but reads trades: exchange facts only (symbol, side, open/close time in UTC+8, entry / exit / stop / target, quantity, size, fees, net PnL, openTimeApprox). The prompt keeps its current shape minus the removed fields; what to tell the model when there is no written thesis is still map fog, so do not design new prompt content here.
 
 The kline block in contextBuilder currently uses transaction.timeFrame, which trades do not have: anchor at openTime with one fixed default interval and state the chosen interval in the final summary so the fog item can revisit it.
 
 Client: AgentDrawer / AgentDrawerToggle take tradeId instead of transactionId; the existing TransactionDetail page passes its id through so it keeps compiling until the trade detail page replaces it.
+
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
+
 <!-- AC:BEGIN -->
+
 - [x] #1 server/db.ts: getConversationByTrade(userId, tradeId) and getOrCreateConversation keyed by tradeId; conversations.transactionId is no longer written anywhere
 - [x] #2 reviewAgent.getActive / open / send / list take tradeId; server/agents/reviewAgent.ts and server/\_core/reviewAgentSseRoute.ts load the trade and reject a missing one with NOT_FOUND
 - [x] #3 server/agents/contextBuilder.ts renders the trade from exchange facts only (no timeFrame, tradingLogic, context, tradeItems, marketCycle, planned fields, review text); same-direction recent trades come from listTrades; kline block anchored at openTime with one documented default interval
@@ -41,6 +45,7 @@ Client: AgentDrawer / AgentDrawerToggle take tradeId instead of transactionId; t
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
+
 1. db.ts: getConversationByTransaction -> getConversationByTrade(userId, tradeId); getOrCreateConversation keyed by tradeId (writes tradeId, never transactionId).
 2. reviewAgent.ts: getActiveConversation / openConversation take tradeId / trade: Trade.
 3. routers.ts reviewAgent: getActive/open take tradeId, load via getTradeById -> NOT_FOUND. send/list/SSE stay keyed by conversationId (ownership already enforced) - pending user decision.
@@ -54,6 +59,7 @@ Client: AgentDrawer / AgentDrawerToggle take tradeId instead of transactionId; t
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
+
 Review agent now reads trades (spec doc-4, Review agent).
 
 - db.ts: getConversationByTrade(userId, tradeId); getOrCreateConversation keyed by and writing tradeId only (transactionId never written).
@@ -66,4 +72,5 @@ Review agent now reads trades (spec doc-4, Review agent).
 - npm run check and npm run test (484 tests) pass.
 
 Follow-up: task-69 rebases compare_with_my_baseline on trades (it still reads transactions).
+
 <!-- SECTION:FINAL_SUMMARY:END -->

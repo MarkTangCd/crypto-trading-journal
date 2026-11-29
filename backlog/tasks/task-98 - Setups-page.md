@@ -3,9 +3,9 @@ id: TASK-98
 title: Setups page
 status: Done
 assignee:
-  - '@myself'
-created_date: '2026-11-13 14:29'
-updated_date: '2026-11-13 15:42'
+  - "@myself"
+created_date: "2026-11-13 14:29"
+updated_date: "2026-11-13 15:42"
 labels:
   - ready-for-agent
 dependencies:
@@ -20,11 +20,15 @@ ordinal: 98000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+
 Spec doc-8, Locked decision 11 and Pages → /journal/setups.
+
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
+
 <!-- AC:BEGIN -->
+
 - [x] #1 /journal/setups master-detail: inline create (enter, errors inline) and the list with usage counts; selected setup with name (save on blur, uniqueness/length errors inline), 'used by n entries', trigger chips (enter to add, × to remove), RichTextEditor description with owner { kind: 'setup', id }
 - [x] #2 'delete setup' disabled with 'used by n entries; untag them first' while in use, else deletes behind a confirmation
 - [x] #3 Verified on the :3100 temp-DB dev server against prototype variant B (branch prototype/journal-ui, VariantB.tsx); explicit empty/loading states; failures toast.error, no success toasts
@@ -34,6 +38,7 @@ Spec doc-8, Locked decision 11 and Pages → /journal/setups.
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
+
 1. Replace the JournalSetups.tsx placeholder with the master-detail page (variant B layout): '← journal', title, subtitle; left column inline create + list with usage counts; right column editor for the selected setup (local state, defaults to the first setup).
 2. Data: setup.list feeds both columns (rows carry description, triggers, usageCount); RichTextEditor keyed by setup id, content is read on mount only.
 3. Create: setup.create on enter; CONFLICT -> 'name taken', BAD_REQUEST / client trim length -> '1 to 60 characters' inline; success selects the new setup, invalidates setup.list.
@@ -47,6 +52,7 @@ Spec doc-8, Locked decision 11 and Pages → /journal/setups.
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
+
 Setups page at /journal/setups (replaces the task-97 placeholder), variant B master-detail.
 
 - Left: inline create (enter; 'name taken' on CONFLICT, '1 to 60 characters' on BAD_REQUEST or client trim check, shown inline), list sorted by the server with usage counts; selection is local state defaulting to the first setup.
@@ -55,4 +61,5 @@ Setups page at /journal/setups (replaces the task-97 placeholder), variant B mas
 - Spinner while loading, explicit empty states for the list and the detail; other failures toast.error; no success toasts.
 
 Verified on a :3100 temp-DB dev server with Playwright: create (duplicate, blank, valid -> selected), rename conflict and valid rename, trigger add / case-insensitive duplicate / remove, description autosave survives switching setups, in-use delete disabled, confirmed delete, empty state. npm run check and npm run test (47 files, 608 tests) pass.
+
 <!-- SECTION:FINAL_SUMMARY:END -->

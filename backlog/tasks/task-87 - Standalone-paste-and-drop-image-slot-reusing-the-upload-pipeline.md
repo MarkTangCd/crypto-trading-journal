@@ -3,11 +3,11 @@ id: TASK-87
 title: Standalone paste-and-drop image slot reusing the upload pipeline
 status: Done
 assignee:
-  - '@myself'
-created_date: '2026-11-13 12:46'
-updated_date: '2026-11-13 13:01'
+  - "@myself"
+created_date: "2026-11-13 12:46"
+updated_date: "2026-11-13 13:01"
 labels:
-  - 'wayfinder:research'
+  - "wayfinder:research"
 dependencies: []
 references:
   - backlog/docs/doc-7 - Trade-journal-map.md
@@ -17,6 +17,7 @@ ordinal: 87000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+
 ## Question
 
 Journal entries need two dedicated screenshot slots (before / after) that accept pasted or dropped images, show them as a small gallery and let the trader remove one. They are not rich text. Today image upload lives inside the Tiptap editor (client/src/components/plans/PlanEditor.tsx, FileHandler extension, blob: placeholder swapped for /api/images/:id after POST /api/images). Find out:
@@ -26,11 +27,13 @@ Journal entries need two dedicated screenshot slots (before / after) that accept
 3. How the slot's images should be stored on the entry: an ordered array of image ids as JSON (`beforeImageIds`, `afterImageIds`) versus rows in a join table; recommend one for a single-user SQLite app, considering cascade delete and the orphan tolerance in decision-3.
 
 Record findings as a Markdown file on branch research/journal-image-slot and push it. Open no PR.
+
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
+
 Findings on branch research/journal-image-slot (docs/research/journal-image-slot.md).
 
 1. Extraction: move the upload fetch, size guard and failure toast out of PlanEditor.tsx into client/src/lib/images.ts as uploadImage(file, owner) -> { id, url } (query ownerKind/ownerId) plus imageUploadError(file) for mime + size; FileHandler, insertContentAt, the src swap and the pendingUploads autosave gate stay editor-bound. Server route unchanged except the closedAt 409 guard becomes a per-owner 'still editable' check once task-86 lands.

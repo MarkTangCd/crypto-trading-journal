@@ -231,14 +231,12 @@ for (const incomeType of ["REALIZED_PNL", "COMMISSION", "FUNDING_FEE"]) {
     "INFO",
     `${rows.length} rows: ${withSymbol} carry symbol, ${withTradeId} carry a non-zero tradeId`,
     {
-      sample: rows
-        .slice(0, 2)
-        .map(x => ({
-          symbol: x.symbol,
-          tradeId: x.tradeId,
-          asset: x.asset,
-          time: x.time,
-        })),
+      sample: rows.slice(0, 2).map(x => ({
+        symbol: x.symbol,
+        tradeId: x.tradeId,
+        asset: x.asset,
+        time: x.time,
+      })),
     }
   );
 }

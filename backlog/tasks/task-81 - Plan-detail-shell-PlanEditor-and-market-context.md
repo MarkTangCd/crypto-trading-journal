@@ -1,11 +1,11 @@
 ---
 id: TASK-81
-title: 'Plan detail shell, PlanEditor and market context'
+title: "Plan detail shell, PlanEditor and market context"
 status: Done
 assignee:
-  - '@myself'
-created_date: '2026-11-10 06:50'
-updated_date: '2026-11-10 11:46'
+  - "@myself"
+created_date: "2026-11-10 06:50"
+updated_date: "2026-11-10 11:46"
 labels:
   - ready-for-agent
 dependencies:
@@ -19,11 +19,15 @@ ordinal: 81000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+
 Spec doc-6, sections Editor and UI → /plans/:id; findings in research/plan-rich-text-editor §7 (paste/drop pipeline). Builds PlanEditor, the shared rich-text component TASK-82 (scenarios) and TASK-83 (observations) reuse, and the page shell with its first consumer, market context.
+
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
+
 <!-- AC:BEGIN -->
+
 - [x] #1 Installs @tiptap/core, @tiptap/pm, @tiptap/react, @tiptap/starter-kit, @tiptap/extension-image and @tiptap/extension-file-handler pinned to exactly 3.32.0; @tiptap/static-renderer and turndown are not installed
 - [x] #2 client/src/components/plans/PlanEditor.tsx configures StarterKit, Image and FileHandler as the spec lists (no headings, blockquote, code, italic, strike, underline, horizontal rule; links openOnClick false, autolink, linkOnPaste; no toolbar), editable toggled with editor.setEditable, shouldRerenderOnTransaction false
 - [x] #3 Paste/drop: files over MAX_IMAGE_BYTES rejected with toast.error; a blob: placeholder with title="uploading" is inserted, POSTed to /api/images?planId=…, swapped to /api/images/<id> via setNodeMarkup and the URL revoked; on failure the node is removed, toast.error, URL revoked
@@ -38,7 +42,8 @@ Spec doc-6, sections Editor and UI → /plans/:id; findings in research/plan-ric
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. npm install -E the six @tiptap/* packages at 3.32.0 (inside devbox).
+
+1. npm install -E the six @tiptap/\* packages at 3.32.0 (inside devbox).
 2. client/src/components/plans/PlanEditor.tsx: props planId, content (RichTextDoc | null), editable, onSave(doc), className. Extensions per spec; editable synced via setEditable; shouldRerenderOnTransaction false. Paste/drop: size guard toast, blob placeholder title=uploading, POST /api/images?planId=, swap via setNodeMarkup found by src, revoke; failure removes node + toast + revoke; skip if editor destroyed. Autosave: ref-held 1000 ms debounce, skipped while pending uploads > 0, scheduled once the last upload settles, flushed on unmount.
 3. .plan-editor block in index.css (p, ul/ol, li, strong, a, img, img[title=uploading] dimmed, max-width 65ch).
 4. PlanDetail.tsx: plan.get with NOT_FOUND state + loading; top row '← plans' + 'saved hh:mm' (after first save this visit); symbol hero input (blur/Enter -> plan.update, invalidate get/list, BAD_REQUEST toast + revert; closed -> static h1); meta line; market context section -> plan.update({ marketContext: isEmptyDoc ? null : doc }) setting savedAt from result, no invalidation.
@@ -50,6 +55,7 @@ Spec doc-6, sections Editor and UI → /plans/:id; findings in research/plan-ric
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
+
 Plan detail shell with the shared PlanEditor and market context.
 
 - Deps: @tiptap/core, pm, react, starter-kit, extension-image, extension-file-handler pinned to 3.32.0, plus @tiptap/extensions 3.32.0 for Placeholder (approved deviation; already a starter-kit dependency). No static-renderer; turndown not added (it pre-exists for the webFetch skill).
@@ -59,4 +65,5 @@ Plan detail shell with the shared PlanEditor and market context.
 - Build: tiptap/ProseMirror appear only in the lazy PlanDetail chunk (146.6 kB gzip); main chunk unchanged (+0.12 kB gzip).
 
 Verified on :3100 with a temp DB: bold, bullet and ordered lists, autolinked URL, pasted and dropped PNGs (201 uploads) survive reload and load from /api/images/1 and /2; saved mark appears; invalid symbol toasts and reverts, valid symbol saves; unknown id shows not found; closed plan is read-only. npm run check and npm run test (499) pass.
+
 <!-- SECTION:FINAL_SUMMARY:END -->

@@ -1,11 +1,11 @@
 ---
 id: TASK-84
-title: 'Plan close, reopen and delete lifecycle'
+title: "Plan close, reopen and delete lifecycle"
 status: Done
 assignee:
-  - '@myself'
-created_date: '2026-11-10 06:51'
-updated_date: '2026-11-10 12:29'
+  - "@myself"
+created_date: "2026-11-10 06:51"
+updated_date: "2026-11-10 12:29"
 labels:
   - ready-for-agent
 dependencies:
@@ -19,11 +19,15 @@ ordinal: 84000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+
 Spec doc-6, locked decisions 4 and 5 and section UI → Footer / Close / Closed plan. The close flow is an inline section, not a modal. Completes the Plans feature.
+
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
+
 <!-- AC:BEGIN -->
+
 - [x] #1 Footer while open: 'close plan →' (filled ink) and 'delete plan'; a closed plan shows 'reopen plan' and 'delete plan'
 - [x] #2 Close opens an inline section replacing the footer: one triggered / invalidated toggle per scenario, pre-filled from stored outcomes after a reopen, a 'k of n verdicts' counter, 'close plan' disabled until complete, and 'cancel'; a zero-scenario plan closes directly with verdicts []
 - [x] #3 A closed plan is fully read-only: editors not editable, symbol, segmented controls, inline name edits, add-scenario form, composer and deletes unavailable; each scenario shows its outcome glyph and word next to its name, in ink, never win/loss hues
@@ -37,6 +41,7 @@ Spec doc-6, locked decisions 4 and 5 and section UI → Footer / Close / Closed 
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
+
 1. client/src/components/plans/PlanFooter.tsx (new): footer / close panel / delete dialog. Props: plan (get output), closing, onClosingChange.
    - Open: 'close plan →' (filled ink) + 'delete plan'. Zero scenarios -> plan.close { verdicts: [] } directly; otherwise opens the close panel.
    - Close panel (inline, replaces footer, variant A): 'close the plan' + 'k of n verdicts', one row per scenario (letter · name, side · timeframe) with a local VerdictToggle (● triggered / ○ invalidated, ink), pre-filled from stored outcomes; 'close plan' disabled until complete or pending; 'cancel'.
@@ -52,6 +57,7 @@ Spec doc-6, locked decisions 4 and 5 and section UI → Footer / Close / Closed 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
+
 Plan close, reopen and delete lifecycle.
 
 - New client/src/components/plans/PlanFooter.tsx: footer while open ('close plan →' filled ink + 'delete plan'), closed ('reopen plan' outlined ink + 'delete plan'). Zero-scenario plans close directly with verdicts []. Otherwise an inline close panel (variant A) replaces the footer: 'close the plan', 'k of n verdicts', one row per scenario (letter · name, side · timeframe with uppercase H/D kept via normal-case!) with a local VerdictToggle (● triggered / ○ invalidated, ink), pre-filled from stored outcomes; 'close plan' disabled until complete or pending; 'cancel'.
@@ -61,4 +67,5 @@ Plan close, reopen and delete lifecycle.
 - close / reopen invalidate plan.get + plan.list; failures toast.error; no success toasts.
 
 Verified on :3100 with a temp DB copy (Playwright), full lifecycle: create via /plans, add two scenarios and an observation, close panel (scenarios locked, disabled until complete, cancel restores), close with verdicts, closed plan fully read-only with outcomes, plan.list outcomes, reopen hides outcomes and restores editing, add a scenario, re-close (2 of 3 pre-filled), stored outcomes correct, delete dialog with counts -> /plans and gone from list, zero-scenario plan closes directly; no console errors. npm run check and npm run test (499) pass.
+
 <!-- SECTION:FINAL_SUMMARY:END -->

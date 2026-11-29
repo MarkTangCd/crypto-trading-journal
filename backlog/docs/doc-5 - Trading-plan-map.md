@@ -2,9 +2,10 @@
 id: doc-5
 title: Trading plan map
 type: other
-created_date: '2026-11-10 03:08'
-updated_date: '2026-11-10 06:51'
+created_date: "2026-11-10 03:08"
+updated_date: "2026-11-10 06:51"
 ---
+
 ## Destination
 
 A locked **Trading plan spec** (Backlog doc) plus the data model (`plans`, `plan_scenarios`, `plan_observations`, `images`), the Plans pages validated through an /impeccable prototype, and an ordered set of implementation tasks ready to hand to build sessions. No implementation happens on this map.
@@ -36,6 +37,7 @@ Settled directly with the trader while charting; later tickets build on these an
 - **Provisional schema shape** (locked in the spec ticket, which dropped `plan_scenarios.position`): `plans` (id, userId, symbol, marketContext, closedAt, createdAt, updatedAt); `plan_scenarios` (id, planId, name, side long|short, primaryTimeFrame, content, outcome triggered|invalidated|null, position, timestamps); `plan_observations` (id, planId, content, createdAt, updatedAt); `images` (id, userId, planId, sha256, mime, size, bytes, createdAt).
 
 <!-- one line per closed ticket, appended as tickets resolve -->
+
 - [Rich text editor and paste-to-image pipeline for Plans](task-70): Tiptap 3 (pin 3.32.0) with StarterKit (headings etc. off) + Image + FileHandler, no toolbar; store ProseMirror JSON, read-only via `editable: false`, agents read it through static-renderer + turndown; paste/drop inserts a blob: placeholder, uploads to POST /api/images, swaps src to /api/images/:id; ~130 kB gzip, lazy-load the route. Findings: branch research/plan-rich-text-editor.
 - [Image storage in SQLite via node:sqlite and Express serving](task-71): drizzle `blob({ mode: "buffer" })` round-trips over the node:sqlite proxy; `POST /api/images?planId=` with route-scoped `express.raw` (10 MiB, magic-byte MIME), `GET /api/images/:id` with strong sha256 ETag + `Cache-Control: immutable`; whole-buffer reads are fine; cascade in app code, not a DB FK (migration runner hazard). Findings: branch research/plan-image-storage.
 - [Prototype the Plans pages](task-72): variant A "ledger" chosen as is. Separate /plans and /plans/:id pages; single column with the symbol as display hero (editable while open); scenarios lettered in creation order (no manual reorder); observations oldest first with the composer at the foot; close is an inline verdict section at the page foot, not a modal; outcomes in ink with glyphs, no win/loss hue. Prototype: branch prototype/plans-ui.

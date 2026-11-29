@@ -3,9 +3,9 @@ id: TASK-75
 title: Shared constants and richText helpers for Plans
 status: Done
 assignee:
-  - '@myself'
-created_date: '2026-11-10 06:49'
-updated_date: '2026-11-10 07:34'
+  - "@myself"
+created_date: "2026-11-10 06:49"
+updated_date: "2026-11-10 07:34"
 labels:
   - ready-for-agent
 dependencies: []
@@ -17,11 +17,15 @@ ordinal: 75000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+
 Spec doc-6, section Shared constants and helpers. Additive: the new constants have no consumers yet except the moved TRADING_PAIR_RE. shared/richText.ts must not import Tiptap so drizzle/schema.ts and the server stay free of editor packages.
+
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
+
 <!-- AC:BEGIN -->
+
 - [x] #1 shared/const.ts exports SCENARIO_TIME_FRAMES (15m 30m 1H 4H 12H 1D) with ScenarioTimeFrame, SCENARIO_SIDES, SCENARIO_OUTCOMES, SCENARIO_NAME_MAX = 80, TRADING_PAIR_RE, IMAGE_MIME_TYPES and MAX_IMAGE_BYTES = 10 MiB exactly as the spec; the shared TIME_FRAMES is unchanged
 - [x] #2 server/routers.ts drops its local TRADING_PAIR_RE and imports the shared one (market.getCandles and preTrade create); behaviour unchanged; the copy in client/src/components/pre-trade/PreTradeSetup.tsx is left alone
 - [x] #3 shared/richText.ts exports RichTextNode, RichTextDoc, richTextDocSchema (zod: root type literal "doc", optional content array, nested nodes not validated) and isEmptyDoc (true unless at least one text node with non-whitespace text or one image node)
@@ -32,6 +36,7 @@ Spec doc-6, section Shared constants and helpers. Additive: the new constants ha
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
+
 1. shared/const.ts: append SCENARIO_TIME_FRAMES + ScenarioTimeFrame, SCENARIO_SIDES, SCENARIO_OUTCOMES, SCENARIO_NAME_MAX, TRADING_PAIR_RE, IMAGE_MIME_TYPES, MAX_IMAGE_BYTES verbatim from doc-6
 2. server/routers.ts: delete local TRADING_PAIR_RE, add it to the existing @shared/const import
 3. shared/richText.ts: RichTextNode (recursive), RichTextDoc, richTextDocSchema (z.object root type literal doc, content optional array of z.custom<RichTextNode> plain objects, typed z.ZodType<RichTextDoc>), isEmptyDoc (recursive walk: non-whitespace text or image node)
@@ -42,6 +47,7 @@ Spec doc-6, section Shared constants and helpers. Additive: the new constants ha
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
+
 Shared constants and rich-text helpers for Plans (spec doc-6).
 
 - shared/const.ts: SCENARIO_TIME_FRAMES + ScenarioTimeFrame, SCENARIO_SIDES, SCENARIO_OUTCOMES, SCENARIO_NAME_MAX, TRADING_PAIR_RE, IMAGE_MIME_TYPES, MAX_IMAGE_BYTES verbatim from the spec; TIME_FRAMES untouched.

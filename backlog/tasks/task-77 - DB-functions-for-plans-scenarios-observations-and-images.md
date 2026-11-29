@@ -1,11 +1,11 @@
 ---
 id: TASK-77
-title: 'DB functions for plans, scenarios, observations and images'
+title: "DB functions for plans, scenarios, observations and images"
 status: Done
 assignee:
-  - '@myself'
-created_date: '2026-11-10 06:49'
-updated_date: '2026-11-10 07:51'
+  - "@myself"
+created_date: "2026-11-10 06:49"
+updated_date: "2026-11-10 07:51"
 labels:
   - ready-for-agent
 dependencies:
@@ -18,11 +18,15 @@ ordinal: 77000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+
 Spec doc-6, sections Derived values and DB functions. Plain exported functions in server/db.ts, every one scoped by userId. Ownership via a separate plans WHERE id AND userId query; no joins through the sqlite-proxy callback (research/plan-image-storage §4.3); .all() / limit(1) and destructure, never drizzle .get() (§1.4). Open/closed guards stay out of the db layer (they belong to the router and the image route).
+
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
+
 <!-- AC:BEGIN -->
+
 - [x] #1 server/db.ts exports listPlans, getPlan, createPlan, updatePlan, addScenario, updateScenario, deleteScenario, addObservation, updateObservation, deleteObservation, closePlan, reopenPlan, deletePlan, listTradeSymbols, findImageBySha, insertImage and getImage, plus a plan-row ownership lookup the router and image route share
 - [x] #2 listPlans returns open plans by createdAt desc then closed plans by closedAt desc, each with scenarioCount, observationCount and outcomes in scenario id order, using three queries
 - [x] #3 getPlan returns scenarios by id asc and observations by createdAt asc, or undefined for an unknown or foreign plan; child writes filter by id AND planId after the ownership check; updatedAt bumps only on the changed row; observation createdAt is never updated
@@ -35,6 +39,7 @@ Spec doc-6, sections Derived values and DB functions. Plain exported functions i
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
+
 1. server/db.ts: new '// ============ Plans ============' section after Goals; import plans, planScenarios, planObservations, images + types
 2. getPlanRow(userId, planId) -> Plan | undefined (the shared ownership lookup)
 3. listPlans(userId) -> PlanListItem[] (Plan + scenarioCount, observationCount, outcomes by scenario id): 3 queries (plans ordered closedAt is null desc, closedAt desc, createdAt desc, id desc; scenarios (id, planId, outcome) inArray; observation counts grouped by planId)
@@ -51,6 +56,7 @@ Spec doc-6, sections Derived values and DB functions. Plain exported functions i
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
+
 Plan and image DB functions in server/db.ts (spec doc-6 Derived values / DB functions).
 
 - New Plans section after Goals: getPlanRow (shared ownership lookup), listPlans -> PlanListItem (scenarioCount, observationCount, outcomes in scenario id order; three queries, no joins), getPlan -> PlanDetail (scenarios id asc, observations createdAt asc then id), createPlan, updatePlan, add/update/deleteScenario, add/update/deleteObservation, closePlan, reopenPlan, deletePlan, listTradeSymbols; Plan images section: findImageBySha, insertImage, getImage.

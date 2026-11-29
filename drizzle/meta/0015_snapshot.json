@@ -262,18 +262,12 @@
       "indexes": {
         "conversations_user_pre_trade_idx": {
           "name": "conversations_user_pre_trade_idx",
-          "columns": [
-            "userId",
-            "preTradeId"
-          ],
+          "columns": ["userId", "preTradeId"],
           "isUnique": false
         },
         "conversations_user_trade_idx": {
           "name": "conversations_user_trade_idx",
-          "columns": [
-            "userId",
-            "tradeId"
-          ],
+          "columns": ["userId", "tradeId"],
           "isUnique": false
         }
       },
@@ -422,28 +416,17 @@
       "indexes": {
         "fills_account_symbol_fill_unique": {
           "name": "fills_account_symbol_fill_unique",
-          "columns": [
-            "accountId",
-            "symbol",
-            "fillId"
-          ],
+          "columns": ["accountId", "symbol", "fillId"],
           "isUnique": true
         },
         "fills_account_symbol_time_idx": {
           "name": "fills_account_symbol_time_idx",
-          "columns": [
-            "accountId",
-            "symbol",
-            "time"
-          ],
+          "columns": ["accountId", "symbol", "time"],
           "isUnique": false
         },
         "fills_account_time_idx": {
           "name": "fills_account_time_idx",
-          "columns": [
-            "accountId",
-            "time"
-          ],
+          "columns": ["accountId", "time"],
           "isUnique": false
         }
       },
@@ -590,18 +573,12 @@
       "indexes": {
         "images_owner_sha_unique": {
           "name": "images_owner_sha_unique",
-          "columns": [
-            "ownerKind",
-            "ownerId",
-            "sha256"
-          ],
+          "columns": ["ownerKind", "ownerId", "sha256"],
           "isUnique": true
         },
         "images_user_idx": {
           "name": "images_user_idx",
-          "columns": [
-            "userId"
-          ],
+          "columns": ["userId"],
           "isUnique": false
         }
       },
@@ -676,10 +653,7 @@
       "indexes": {
         "messages_conversation_created_idx": {
           "name": "messages_conversation_created_idx",
-          "columns": [
-            "conversationId",
-            "createdAt"
-          ],
+          "columns": ["conversationId", "createdAt"],
           "isUnique": false
         }
       },
@@ -737,10 +711,7 @@
       "indexes": {
         "plan_observations_plan_created_idx": {
           "name": "plan_observations_plan_created_idx",
-          "columns": [
-            "planId",
-            "createdAt"
-          ],
+          "columns": ["planId", "createdAt"],
           "isUnique": false
         }
       },
@@ -821,9 +792,7 @@
       "indexes": {
         "plan_scenarios_plan_idx": {
           "name": "plan_scenarios_plan_idx",
-          "columns": [
-            "planId"
-          ],
+          "columns": ["planId"],
           "isUnique": false
         }
       },
@@ -903,10 +872,7 @@
       "indexes": {
         "plans_user_closed_idx": {
           "name": "plans_user_closed_idx",
-          "columns": [
-            "userId",
-            "closedAt"
-          ],
+          "columns": ["userId", "closedAt"],
           "isUnique": false
         }
       },
@@ -1183,35 +1149,22 @@
       "indexes": {
         "trades_account_trade_key_unique": {
           "name": "trades_account_trade_key_unique",
-          "columns": [
-            "accountId",
-            "tradeKey"
-          ],
+          "columns": ["accountId", "tradeKey"],
           "isUnique": true
         },
         "trades_account_status_idx": {
           "name": "trades_account_status_idx",
-          "columns": [
-            "accountId",
-            "status"
-          ],
+          "columns": ["accountId", "status"],
           "isUnique": false
         },
         "trades_account_open_idx": {
           "name": "trades_account_open_idx",
-          "columns": [
-            "accountId",
-            "openTime"
-          ],
+          "columns": ["accountId", "openTime"],
           "isUnique": false
         },
         "trades_account_close_id_idx": {
           "name": "trades_account_close_id_idx",
-          "columns": [
-            "accountId",
-            "closeTime",
-            "id"
-          ],
+          "columns": ["accountId", "closeTime", "id"],
           "isUnique": false
         }
       },
@@ -1303,9 +1256,7 @@
       "indexes": {
         "users_openId_unique": {
           "name": "users_openId_unique",
-          "columns": [
-            "openId"
-          ],
+          "columns": ["openId"],
           "isUnique": true
         }
       },

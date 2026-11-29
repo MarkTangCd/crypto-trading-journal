@@ -1,11 +1,11 @@
 ---
 id: TASK-83
-title: 'Plan detail: observations section'
+title: "Plan detail: observations section"
 status: Done
 assignee:
-  - '@myself'
-created_date: '2026-11-10 06:51'
-updated_date: '2026-11-10 12:22'
+  - "@myself"
+created_date: "2026-11-10 06:51"
+updated_date: "2026-11-10 12:22"
 labels:
   - ready-for-agent
 dependencies:
@@ -18,11 +18,15 @@ ordinal: 83000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+
 Spec doc-6, section UI → Observations. Lives in client/src/components/plans/PlanObservations.tsx so PlanDetail.tsx changes by one line and this task can run in parallel with TASK-82 (scenarios). The server stamps the observation time.
+
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
+
 <!-- AC:BEGIN -->
+
 - [x] #1 PlanObservations.tsx renders under the observations header, oldest first, with a UTC+8 day + time column from createdAt via shared/time.ts
 - [x] #2 Each observation's content is a PlanEditor autosaving through plan.updateObservation; delete on hover, immediate, no confirmation
 - [x] #3 Composer at the foot (PlanEditor): Cmd+Enter or 'log observation →' calls plan.addObservation; an empty doc (isEmptyDoc) is not sent; the composer clears after success
@@ -34,6 +38,7 @@ Spec doc-6, section UI → Observations. Lives in client/src/components/plans/Pl
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
+
 1. client/src/components/plans/PlanObservations.tsx owns the whole section (SectionHeader 'observations · n', list, composer); PlanDetail.tsx gains one <PlanObservations planId observations editable onSaved /> element + import.
 2. Move dayTime (UTC+8 'nov 10 05:12' via utc8Parts) from PlanDetail.tsx to client/src/lib/ledger.tsx as fmtDayTime so both use it.
 3. Rows oldest first (server order): grid [7rem_1fr_auto] like variant A; time column tabular-nums; content PlanEditor autosaving via plan.updateObservation (empty doc not sent since the server rejects it; no plan.get invalidation; NOT_FOUND after a delete not toasted); 'del' revealed on hover / focus, immediate.
@@ -45,6 +50,7 @@ Spec doc-6, section UI → Observations. Lives in client/src/components/plans/Pl
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
+
 Plan detail observations section.
 
 - New client/src/components/plans/PlanObservations.tsx owns the whole section (header 'observations · n', list, composer); PlanDetail.tsx adds one <PlanObservations planId observations editable onSaved /> element + import.
@@ -54,4 +60,5 @@ Plan detail observations section.
 - Writes invalidate plan.get + plan.list and set the saved mark; failures toast.error; no success toasts. Empty states: 'nothing logged yet. log what you see as it happens.' / 'nothing was logged.'. Closed plan: no composer or del, editors read-only.
 
 Verified on :3100 with a temp DB copy (Playwright): empty/whitespace not sent, Cmd+Enter and button log full text with no hard break, composer clears, content edit autosaves, cleared observation keeps server content without a toast, del hidden until hover and deletes, plan.list observationCount updates, closed plan read-only, closed empty state, no console errors. npm run check and npm run test (499) pass.
+
 <!-- SECTION:FINAL_SUMMARY:END -->
