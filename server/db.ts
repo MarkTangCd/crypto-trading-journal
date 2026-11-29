@@ -49,6 +49,8 @@ import {
   journalEntries,
   type JournalEntry,
   journalEntryTrades,
+  journalEntryExitConditions,
+  type JournalEntryExitCondition,
   journalEntrySetups,
   setups,
   type Setup,
@@ -1395,6 +1397,8 @@ export type JournalEntryDetail = JournalEntry &
     trades: Trade[];
     /** Sorted by name */
     setups: { id: number; name: string }[];
+    /** id asc */
+    exitConditions: JournalEntryExitCondition[];
     /** Null while a trade is open, a planned price is missing, or they are equal */
     actualR: number | null;
   };
@@ -1595,11 +1599,17 @@ export async function getJournalEntry(
   if (!entry) return undefined;
 
   const [loaded] = await loadJournalEntryLinks(db, userId, [entry]);
+  const exitConditions = await db
+    .select()
+    .from(journalEntryExitConditions)
+    .where(eq(journalEntryExitConditions.entryId, entryId))
+    .orderBy(asc(journalEntryExitConditions.id));
   return {
     ...entry,
     ...deriveJournalEntry(loaded.trades),
     trades: loaded.trades,
     setups: loaded.setups,
+    exitConditions,
     actualR: computeActualR(entry, loaded.trades),
   };
 }
@@ -1878,6 +1888,9 @@ export async function deleteJournalEntry(
         )
       );
     await db
+      .delete(journalEntryExitConditions)
+      .where(eq(journalEntryExitConditions.entryId, entryId));
+    await db
       .delete(journalEntrySetups)
       .where(eq(journalEntrySetups.entryId, entryId));
     await db
@@ -1886,6 +1899,62 @@ export async function deleteJournalEntry(
     await db.delete(journalEntries).where(eq(journalEntries.id, entryId));
     return true;
   });
+}
+
+/** Add a new (empty) exit condition row to an entry. */
+export async function addJournalExitCondition(
+  entryId: number
+): Promise<JournalEntryExitCondition> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const [row] = await db
+    .insert(journalEntryExitConditions)
+    .values({ entryId })
+    .returning();
+  return row;
+}
+
+/** Update the content of one exit condition. Returns undefined when not found. */
+export async function updateJournalExitCondition(
+  entryId: number,
+  conditionId: number,
+  content: RichTextDoc | null
+): Promise<JournalEntryExitCondition | undefined> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const [row] = await db
+    .update(journalEntryExitConditions)
+    .set({ content, updatedAt: new Date() })
+    .where(
+      and(
+        eq(journalEntryExitConditions.id, conditionId),
+        eq(journalEntryExitConditions.entryId, entryId)
+      )
+    )
+    .returning();
+  return row;
+}
+
+/** Delete one exit condition. Returns false when not found. */
+export async function deleteJournalExitCondition(
+  entryId: number,
+  conditionId: number
+): Promise<boolean> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db
+    .delete(journalEntryExitConditions)
+    .where(
+      and(
+        eq(journalEntryExitConditions.id, conditionId),
+        eq(journalEntryExitConditions.entryId, entryId)
+      )
+    )
+    .returning({ id: journalEntryExitConditions.id });
+  return result.length > 0;
 }
 
 // ============ Setups ============

@@ -30,7 +30,11 @@ import { cn } from "@/lib/utils";
 import { EMOTIONS, SETUP_NAME_MAX, type Emotion } from "@shared/const";
 import { isEmptyDoc, type RichTextDoc } from "@shared/richText";
 import { utc8Parts } from "@shared/time";
-import type { JournalEntry as JournalEntryRow, Trade } from "@shared/types";
+import type {
+  JournalEntry as JournalEntryRow,
+  JournalEntryExitCondition,
+  Trade,
+} from "@shared/types";
 import { Loader2, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "wouter";
@@ -105,6 +109,7 @@ const emotionLabel = (emotion: Emotion) =>
 type Entry = JournalEntryRow & {
   trades: Trade[];
   setups: { id: number; name: string }[];
+  exitConditions: JournalEntryExitCondition[];
   sides: ("long" | "short")[];
   date: number | null;
   tradeCount: number;
@@ -358,6 +363,8 @@ function BeforePage({
           />
         </Block>
       ))}
+
+      <ExitConditions entry={entry} editable={editable} onSaved={onSaved} />
 
       <Block label="before screenshots">
         <ScreenshotSlot
@@ -747,6 +754,103 @@ function ScreenshotSlot({
       onAdd={imageId => add.mutateAsync({ id: entry.id, slot, imageId })}
       onRemove={imageId => remove.mutateAsync({ id: entry.id, slot, imageId })}
     />
+  );
+}
+
+function ExitConditions({
+  entry,
+  editable,
+  onSaved,
+}: {
+  entry: Entry;
+  editable: boolean;
+  onSaved: (updatedAt: Date) => void;
+}) {
+  const utils = trpc.useUtils();
+
+  const invalidate = () => utils.journal.get.invalidate({ id: entry.id });
+
+  const add = trpc.journal.addExitCondition.useMutation({
+    onSuccess: () => {
+      onSaved(new Date());
+      return invalidate();
+    },
+    onError: error => {
+      toast.error(error.message || "failed to add exit condition");
+    },
+  });
+
+  const update = trpc.journal.updateExitCondition.useMutation({
+    onSuccess: ({ updatedAt }) => onSaved(updatedAt),
+    onError: error => {
+      toast.error(error.message || "failed to save exit condition");
+    },
+  });
+
+  const remove = trpc.journal.deleteExitCondition.useMutation({
+    onSuccess: () => {
+      onSaved(new Date());
+      return invalidate();
+    },
+    onError: error => {
+      toast.error(error.message || "failed to delete exit condition");
+    },
+  });
+
+  const conditions = entry.exitConditions;
+
+  return (
+    <section className="space-y-4">
+      <h3 className="text-label border-b border-border pb-2">
+        exit conditions
+      </h3>
+      {conditions.length === 0 && !editable && (
+        <p className="text-sm text-muted-foreground">—</p>
+      )}
+      {conditions.map((condition, index) => (
+        <div key={condition.id} className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-label text-xs">condition {index + 1}</span>
+            {editable && (
+              <button
+                type="button"
+                disabled={remove.isPending}
+                onClick={() =>
+                  remove.mutate({ id: entry.id, conditionId: condition.id })
+                }
+                aria-label={`delete exit condition ${index + 1}`}
+                className="text-muted-foreground hover:text-foreground disabled:opacity-40"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+          <RichTextEditor
+            owner={{ kind: "journal_entry", id: entry.id }}
+            content={condition.content}
+            editable={editable}
+            onSave={(doc: RichTextDoc) =>
+              update.mutate({
+                id: entry.id,
+                conditionId: condition.id,
+                content: isEmptyDoc(doc) ? null : doc,
+              })
+            }
+            placeholder="describe this exit condition"
+          />
+        </div>
+      ))}
+      {editable && (
+        <button
+          type="button"
+          disabled={add.isPending}
+          onClick={() => add.mutate({ id: entry.id })}
+          className={cn(LINK, "disabled:opacity-40")}
+        >
+          + add exit condition
+        </button>
+      )}
+    </section>
   );
 }
 

@@ -565,6 +565,35 @@ export const setups = sqliteTable(
 export type Setup = typeof setups.$inferSelect;
 export type InsertSetup = typeof setups.$inferInsert;
 
+/**
+ * Exit condition attached to a journal entry. Ordered by id asc. Content is
+ * rich text and may contain inline images; null when the row was just added.
+ */
+export const journalEntryExitConditions = sqliteTable(
+  "journal_entry_exit_conditions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    /** Owning entry; no FK, cascaded in application code */
+    entryId: integer("entryId").notNull(),
+    /** Rich text; null = not yet written */
+    content: text("content", { mode: "json" }).$type<RichTextDoc>(),
+    /** Record creation timestamp */
+    createdAt: integer("createdAt", { mode: "timestamp_ms" })
+      .default(sql`(unixepoch() * 1000)`)
+      .notNull(),
+    /** Record update timestamp */
+    updatedAt: integer("updatedAt", { mode: "timestamp_ms" })
+      .default(sql`(unixepoch() * 1000)`)
+      .notNull(),
+  },
+  table => [index("journal_entry_exit_conditions_entry_idx").on(table.entryId)]
+);
+
+export type JournalEntryExitCondition =
+  typeof journalEntryExitConditions.$inferSelect;
+export type InsertJournalEntryExitCondition =
+  typeof journalEntryExitConditions.$inferInsert;
+
 /** Setup recorded on a journal entry. */
 export const journalEntrySetups = sqliteTable(
   "journal_entry_setups",

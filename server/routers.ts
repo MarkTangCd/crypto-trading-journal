@@ -56,6 +56,9 @@ import {
   removeSlotImage,
   setJournalEntryReviewedAt,
   deleteJournalEntry,
+  addJournalExitCondition,
+  updateJournalExitCondition,
+  deleteJournalExitCondition,
   getImageOwner,
   type JournalEntryDetail,
   // Setups
@@ -1110,6 +1113,44 @@ export const appRouter = router({
       .input(z.object({ id: z.number() }))
       .mutation(async ({ ctx, input }) => {
         const deleted = await deleteJournalEntry(ctx.user.id, input.id);
+        if (!deleted) throw notFound("Journal entry");
+        return { success: true };
+      }),
+
+    addExitCondition: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        await requireUnreviewedEntry(ctx, input.id);
+        return addJournalExitCondition(input.id);
+      }),
+
+    updateExitCondition: publicProcedure
+      .input(
+        z.object({
+          id: z.number(),
+          conditionId: z.number(),
+          content: richTextField,
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        await requireUnreviewedEntry(ctx, input.id);
+        const row = await updateJournalExitCondition(
+          input.id,
+          input.conditionId,
+          input.content ?? null
+        );
+        if (!row) throw notFound("Journal entry");
+        return { updatedAt: row.updatedAt };
+      }),
+
+    deleteExitCondition: publicProcedure
+      .input(z.object({ id: z.number(), conditionId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        await requireUnreviewedEntry(ctx, input.id);
+        const deleted = await deleteJournalExitCondition(
+          input.id,
+          input.conditionId
+        );
         if (!deleted) throw notFound("Journal entry");
         return { success: true };
       }),
