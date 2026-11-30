@@ -1,3 +1,4 @@
+import { ImageLightbox } from "@/components/ImageLightbox";
 import { imageUploadError, uploadImage, type ImageOwner } from "@/lib/images";
 import { cn } from "@/lib/utils";
 import { IMAGE_MIME_TYPES } from "@shared/const";
@@ -7,7 +8,7 @@ import Image from "@tiptap/extension-image";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { toast } from "sonner";
 
 const AUTOSAVE_MS = 1000;
@@ -52,6 +53,9 @@ export function RichTextEditor({
   const pendingUploads = useRef(0);
   const onSaveRef = useRef(onSave);
   onSaveRef.current = onSave;
+  const [zoomed, setZoomed] = useState<{ src: string; alt: string } | null>(
+    null
+  );
 
   const flush = () => {
     if (timer.current) clearTimeout(timer.current);
@@ -169,5 +173,15 @@ export function RichTextEditor({
   // Flush a pending autosave on unmount so navigating away loses nothing.
   useEffect(() => flush, []);
 
-  return <EditorContent editor={editor} />;
+  const openImage = (event: MouseEvent) => {
+    if (!(event.target instanceof HTMLImageElement)) return;
+    setZoomed({ src: event.target.src, alt: event.target.alt });
+  };
+
+  return (
+    <>
+      <EditorContent editor={editor} onDoubleClick={openImage} />
+      <ImageLightbox image={zoomed} onClose={() => setZoomed(null)} />
+    </>
+  );
 }

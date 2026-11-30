@@ -319,6 +319,7 @@
 }
 .plan-editor img {
   max-width: 100%;
+  cursor: zoom-in;
   border: 1px solid var(--mist);
 }
 .plan-editor img.ProseMirror-selectednode {
