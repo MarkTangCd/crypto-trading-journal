@@ -1,0 +1,38 @@
+---
+id: doc-9
+title: Plugin marketplace and LTAR map
+type: other
+created_date: '2026-12-01 13:19'
+updated_date: '2026-12-01 13:20'
+---
+## Destination
+
+A locked **Plugin marketplace and LTAR spec** (Backlog doc) plus the data model (plugin enabled state, `ltar_records`, `ltar_record` image owner kind), the plugin marketplace and LTAR pages validated through an /impeccable prototype, and an ordered set of implementation tasks ready to hand to build sessions. No implementation happens on this map; build sessions follow it.
+
+## Notes
+
+- Domain: crypto trading journal, single trader. LTAR (long-term activity record, 长期活动记录) comes from 《投资的直觉》 ch. 4 合格者, fig. 4-65; the book's form is the photo `long-term-activity-record.jpeg` at the repo root. Vocabulary goes into `GLOSSARY.md` (new section **Plugins / LTAR**) as tickets resolve it.
+- Skills every session should consult: `grilling` + `domain-modeling` for grilling tickets; `prototype` for prototype tickets, with all UI/UX through `/impeccable` (read `DESIGN.md` and `PRODUCT.md` first); `research` for research tickets.
+- Reuse: `RichTextEditor` (Tiptap) + `shared/richText.ts` for the three comment fields; polymorphic `images` table (add owner kind `ltar_record`) and `ImageSlot` (already supports clipboard paste); precedent for an enabled-ids list: `agent_settings.enabledSkillIds`. Autosave + quiet 'saved hh:mm' pattern from Plans/Journal.
+- Labels in the UI follow the book in Chinese (买方/卖方, 较高/较低/不变, 已兑现/部分兑现/失效 ...).
+
+## Decisions so far (charting, 2026-12-01)
+
+Settled directly with the trader while charting; later tickets build on these and must not reopen them.
+
+- **Destination**: planning only — spec, data model, prototype, ordered implementation tasks. No code on this map.
+- **Plugin = built-in feature toggle**: plugin code ships with the app; the marketplace lists bundled plugins with name, blurb and an on/off switch; enabling reveals the plugin's nav entry and pages. Disabling only hides them — data is kept and returns intact on re-enable. No loading of external code.
+- **LTAR record is standalone**: its own pages (`/ltar` list, `/ltar/:id` detail), no link to plans, journal entries or trades. At most one record per `(market, tradingDay)`. Market is free text, normalized to uppercase, not tied to exchange symbols.
+- **Trading day**: a calendar label stored as a `YYYY-MM-DD` string (deliberate exception to the epoch-ms rule; document it in the spec), defaulting to the current UTC+8 date and freely editable via a date picker. No per-market session rules.
+- **Expectation verdict**: 'yesterday' = the same market's record with the latest earlier `tradingDay` (skips weekends/gaps). The verdict is a nullable field on that earlier record: null = 未验证, else fulfilled 已兑现 / partial 部分兑现 / failed 失效. Set with one click from a 'previous expectation' strip on the newer record, or on the record itself; editable any time, never locked. GLOSSARY term: **Expectation verdict** (distinct from a Plan's Scenario outcome).
+- **Review side v1**: `/ltar` lists records newest `tradingDay` first (date, market, overall intent, VA position, verdict), filter by market, one keyword search over the plain text of intent comment / performance comment / expectation, and a summary line following the current filter: verified N, fulfilled / partial / failed counts, fulfilment rate.
+
+## Not yet specified
+
+- **Screenshot placement**: a single header screenshot slot for the record, or images embedded inside each of the three comment fields (or both). Decide by looking at the prototype layout.
+
+## Out of scope
+
+- **Cross-condition statistics** (e.g. fulfilment rate when VA 较窄 + 买方主导, pivots, charts) — no data yet to ask sharp questions; revisit as a fresh effort once records accumulate.
+- **Installable or remote plugins** — external code loading, plugin APIs, a remote catalogue; far beyond a single-user local tool's needs.
+- **Per-market trading-session configuration** — markets are free text with nowhere to hang session rules; manual trading-day editing covers night sessions.
