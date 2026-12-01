@@ -3,7 +3,7 @@ id: doc-9
 title: Plugin marketplace and LTAR map
 type: other
 created_date: '2026-12-01 13:19'
-updated_date: '2026-12-01 13:20'
+updated_date: '2026-12-01 13:26'
 ---
 ## Destination
 
@@ -26,6 +26,8 @@ Settled directly with the trader while charting; later tickets build on these an
 - **Trading day**: a calendar label stored as a `YYYY-MM-DD` string (deliberate exception to the epoch-ms rule; document it in the spec), defaulting to the current UTC+8 date and freely editable via a date picker. No per-market session rules.
 - **Expectation verdict**: 'yesterday' = the same market's record with the latest earlier `tradingDay` (skips weekends/gaps). The verdict is a nullable field on that earlier record: null = 未验证, else fulfilled 已兑现 / partial 部分兑现 / failed 失效. Set with one click from a 'previous expectation' strip on the newer record, or on the record itself; editable any time, never locked. GLOSSARY term: **Expectation verdict** (distinct from a Plan's Scenario outcome).
 - **Review side v1**: `/ltar` lists records newest `tradingDay` first (date, market, overall intent, VA position, verdict), filter by market, one keyword search over the plain text of intent comment / performance comment / expectation, and a summary line following the current filter: verified N, fulfilled / partial / failed counts, fulfilment rate.
+
+- [Plugin marketplace: enabled-state storage and disabled behaviour](backlog/tasks/task-105%20-%20Plugin-marketplace-enabled-state-storage-and-disabled-behaviour.md) (task-105) — `plugin_settings` table with `enabledPluginIds` JSON; catalogue `PLUGINS` in `shared/plugins.ts`; own `/plugins` page + nav item; disabled plugin routes redirect to `/plugins`, server procedures ungated; all plugins off by default, toggle saves instantly.
 
 ## Not yet specified
 
