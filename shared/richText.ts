@@ -36,3 +36,16 @@ function hasContent(node: RichTextNode): boolean {
 export function isEmptyDoc(doc: RichTextDoc): boolean {
   return !(doc.content?.some(hasContent) ?? false);
 }
+
+function collectText(node: RichTextNode, out: string[]): void {
+  if (node.text !== undefined) out.push(node.text);
+  node.content?.forEach(child => collectText(child, out));
+}
+
+/** Text nodes joined with spaces; "" for null. Used by keyword search. */
+export function richTextPlainText(doc: RichTextDoc | null): string {
+  if (!doc) return "";
+  const out: string[] = [];
+  doc.content?.forEach(node => collectText(node, out));
+  return out.join(" ");
+}

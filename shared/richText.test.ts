@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isEmptyDoc, richTextDocSchema, type RichTextDoc } from "./richText";
+import {
+  isEmptyDoc,
+  richTextDocSchema,
+  richTextPlainText,
+  type RichTextDoc,
+} from "./richText";
 
 const paragraph = (text?: string) => ({
   type: "paragraph",
@@ -72,5 +77,27 @@ describe("richTextDocSchema", () => {
     expect(
       richTextDocSchema.safeParse({ type: "doc", content: ["text"] }).success
     ).toBe(false);
+  });
+});
+
+describe("richTextPlainText", () => {
+  it("is empty for null or no content", () => {
+    expect(richTextPlainText(null)).toBe("");
+    expect(richTextPlainText({ type: "doc" })).toBe("");
+  });
+
+  it("joins text across paragraphs and nested lists", () => {
+    const doc: RichTextDoc = {
+      type: "doc",
+      content: [
+        paragraph("value area"),
+        {
+          type: "bulletList",
+          content: [{ type: "listItem", content: [paragraph("Tails")] }],
+        },
+        { type: "image", attrs: { src: "/api/images/1" } },
+      ],
+    };
+    expect(richTextPlainText(doc)).toBe("value area Tails");
   });
 });
