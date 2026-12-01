@@ -32,6 +32,7 @@ const store = vi.hoisted(() => ({
   plans: [] as { id: number; userId: number; closedAt: Date | null }[],
   entries: [] as { id: number; userId: number; reviewedAt: Date | null }[],
   setups: [] as { id: number; userId: number }[],
+  ltarRecords: [] as { id: number; userId: number }[],
   images: [] as StoredImage[],
   failNextInsert: false,
 }));
@@ -46,6 +47,9 @@ vi.mock("../db", () => ({
   ),
   getSetupRow: vi.fn(async (userId: number, setupId: number) =>
     store.setups.find(s => s.id === setupId && s.userId === userId)
+  ),
+  getLtarRecordRow: vi.fn(async (userId: number, recordId: number) =>
+    store.ltarRecords.find(r => r.id === recordId && r.userId === userId)
   ),
   findImageBySha: vi.fn(
     async (
@@ -176,6 +180,10 @@ beforeEach(() => {
     { id: 1, userId: 1 },
     { id: 2, userId: 2 },
   ];
+  store.ltarRecords = [
+    { id: 1, userId: 1 },
+    { id: 2, userId: 2 },
+  ];
   store.images = [];
   store.failNextInsert = false;
 });
@@ -196,7 +204,7 @@ describe("POST /api/images", () => {
     expect(Buffer.compare(store.images[0].bytes, PNG)).toBe(0);
   });
 
-  it.each(["journal_entry", "setup"])(
+  it.each(["journal_entry", "setup", "ltar_record"])(
     "stores an image owned by a %s",
     async kind => {
       const reply = await upload({ kind, id: 1 }, PNG);
@@ -264,7 +272,7 @@ describe("POST /api/images", () => {
     expect((await post("planId=1", PNG)).status).toBe(400);
   });
 
-  it.each(["plan", "journal_entry", "setup"])(
+  it.each(["plan", "journal_entry", "setup", "ltar_record"])(
     "answers 404 for an unknown or foreign %s",
     async kind => {
       expect((await upload({ kind, id: 99 }, PNG)).status).toBe(404);

@@ -56,7 +56,12 @@ export const IMAGE_MIME_TYPES = [
 ] as const;
 /** 10 MiB; the client pre-checks file.size against it */
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-export const IMAGE_OWNER_KINDS = ["plan", "journal_entry", "setup"] as const;
+export const IMAGE_OWNER_KINDS = [
+  "plan",
+  "journal_entry",
+  "setup",
+  "ltar_record",
+] as const;
 export type ImageOwnerKind = (typeof IMAGE_OWNER_KINDS)[number];
 export const EMOTIONS = [
   "fear",

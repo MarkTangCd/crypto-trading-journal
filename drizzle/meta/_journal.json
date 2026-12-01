@@ -127,6 +127,13 @@
       "when": 1795609724541,
       "tag": "0017_mysterious_peter_parker",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796133609428,
+      "tag": "0018_clumsy_gunslinger",
+      "breakpoints": true
     }
   ]
 }

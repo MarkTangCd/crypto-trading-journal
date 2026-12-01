@@ -18,6 +18,7 @@ import {
   findImageBySha,
   getImage,
   getJournalEntryRow,
+  getLtarRecordRow,
   getPlanRow,
   getSetupRow,
   insertImage,
@@ -76,6 +77,12 @@ async function ownerRejection(
     case "setup": {
       const setup = await getSetupRow(userId, ownerId);
       if (!setup) return { status: 404, error: "setup not found" };
+      return undefined;
+    }
+    case "ltar_record": {
+      // Records are never locked, so ownership is the only check.
+      const record = await getLtarRecordRow(userId, ownerId);
+      if (!record) return { status: 404, error: "ltar record not found" };
       return undefined;
     }
   }

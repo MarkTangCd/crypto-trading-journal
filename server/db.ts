@@ -54,6 +54,8 @@ import {
   journalEntrySetups,
   setups,
   type Setup,
+  ltarRecords,
+  type LtarRecord,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 import { ANONYMOUS_OPEN_ID, ANONYMOUS_USER_NAME } from "@shared/const";
@@ -1999,6 +2001,21 @@ export async function getSetupRow(
     .select()
     .from(setups)
     .where(and(eq(setups.id, setupId), eq(setups.userId, userId)))
+    .limit(1);
+  return row;
+}
+
+export async function getLtarRecordRow(
+  userId: number,
+  recordId: number
+): Promise<LtarRecord | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+
+  const [row] = await db
+    .select()
+    .from(ltarRecords)
+    .where(and(eq(ltarRecords.id, recordId), eq(ltarRecords.userId, userId)))
     .limit(1);
   return row;
 }

@@ -4,11 +4,20 @@ import {
   check,
   index,
   integer,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import type { Emotion, ImageOwnerKind } from "../shared/const";
+import type {
+  ExpectationVerdict,
+  IntentSide,
+  OverallIntent,
+  VaPosition,
+  VaWidth,
+  VolumeTrend,
+} from "../shared/ltar";
 import type { RichTextDoc } from "../shared/richText";
 
 /**
@@ -387,7 +396,7 @@ export type PlanObservation = typeof planObservations.$inferSelect;
 export type InsertPlanObservation = typeof planObservations.$inferInsert;
 
 /**
- * Image owned by a plan, journal entry or setup (rich text or a journal
+ * Image owned by a plan, journal entry, setup or LTAR record (rich text or a
  * screenshot slot), stored as a BLOB (decision-3). Insert-only; deleted with
  * its owner. Metadata reads never select `bytes`.
  */
@@ -420,7 +429,7 @@ export const images = sqliteTable(
     ),
     check(
       "images_owner_kind_check",
-      sql`${table.ownerKind} in ('plan', 'journal_entry', 'setup')`
+      sql`${table.ownerKind} in ('plan', 'journal_entry', 'setup', 'ltar_record')`
     ),
     // Dedupe backstop for concurrent uploads of the same bytes.
     uniqueIndex("images_owner_sha_unique").on(
@@ -776,3 +785,137 @@ export const agentSettings = sqliteTable("agent_settings", {
 
 export type AgentSettings = typeof agentSettings.$inferSelect;
 export type InsertAgentSettings = typeof agentSettings.$inferInsert;
+
+/**
+ * Single-tenant plugin configuration: ids of the bundled plugins the trader
+ * turned on. A missing row means every plugin is off.
+ */
+export const pluginSettings = sqliteTable("plugin_settings", {
+  /** Primary key — one row per user (single-tenant). */
+  userId: integer("userId").primaryKey(),
+  /** JSON array of enabled PluginIds. */
+  enabledPluginIds: text("enabledPluginIds", { mode: "json" })
+    .$type<string[]>()
+    .notNull()
+    .default(sql`'[]'`),
+  updatedAt: integer("updatedAt", { mode: "timestamp_ms" })
+    .default(sql`(unixepoch() * 1000)`)
+    .notNull(),
+});
+
+export type PluginSettings = typeof pluginSettings.$inferSelect;
+export type InsertPluginSettings = typeof pluginSettings.$inferInsert;
+
+/**
+ * LTAR record: the trader's reading of one market on one trading day. At
+ * most one per (market, tradingDay). Only market and tradingDay are
+ * required; enums are the trader's choice, never derived from the figures.
+ */
+export const ltarRecords = sqliteTable(
+  "ltar_records",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    /** Foreign key to users table */
+    userId: integer("userId").notNull(),
+    /** Free text, trimmed and uppercased */
+    market: text("market").notNull(),
+    /** YYYY-MM-DD label, deliberately not epoch ms (a session, not an instant) */
+    tradingDay: text("tradingDay").notNull(),
+    rotationFactor: text("rotationFactor").$type<IntentSide>(),
+    /** Rotation factor sum; may be negative */
+    rotationFactorValue: integer("rotationFactorValue"),
+    rangeExtension: text("rangeExtension").$type<IntentSide>(),
+    tails: text("tails").$type<IntentSide>(),
+    compositeDay: text("compositeDay").$type<IntentSide>(),
+    /** Set only by the trader; the suggestion is computed on read */
+    overallIntent: text("overallIntent").$type<OverallIntent>(),
+    /** Rich text; null = empty */
+    intentComment: text("intentComment", {
+      mode: "json",
+    }).$type<RichTextDoc>(),
+    /** Raw figure, unit kept consistent per market by the trader */
+    dayVolume: real("dayVolume"),
+    dayVolumeTrend: text("dayVolumeTrend").$type<VolumeTrend>(),
+    auctionAvgVolume: real("auctionAvgVolume"),
+    auctionAvgVolumeTrend: text("auctionAvgVolumeTrend").$type<VolumeTrend>(),
+    /** Against the previous day's VA */
+    vaPosition: text("vaPosition").$type<VaPosition>(),
+    /** When all three are set, val <= poc <= vah (checked in the router) */
+    vah: real("vah"),
+    poc: real("poc"),
+    val: real("val"),
+    vaWidth: text("vaWidth").$type<VaWidth>(),
+    /** Rich text; null = empty */
+    performanceComment: text("performanceComment", {
+      mode: "json",
+    }).$type<RichTextDoc>(),
+    /** Rich text; null = empty */
+    expectation: text("expectation", { mode: "json" }).$type<RichTextDoc>(),
+    /** Verdict on this record's expectation; null = unverified */
+    expectationVerdict: text("expectationVerdict").$type<ExpectationVerdict>(),
+    /** Ordered image ids of the header chart slot */
+    chartImageIds: text("chartImageIds", { mode: "json" })
+      .$type<number[]>()
+      .notNull()
+      .default(sql`'[]'`),
+    /** Record creation timestamp */
+    createdAt: integer("createdAt", { mode: "timestamp_ms" })
+      .default(sql`(unixepoch() * 1000)`)
+      .notNull(),
+    /** Bumped on every write */
+    updatedAt: integer("updatedAt", { mode: "timestamp_ms" })
+      .default(sql`(unixepoch() * 1000)`)
+      .notNull(),
+  },
+  table => [
+    check(
+      "ltar_records_rotation_factor_check",
+      sql`${table.rotationFactor} is null or ${table.rotationFactor} in ('buyer', 'seller', 'none')`
+    ),
+    check(
+      "ltar_records_range_extension_check",
+      sql`${table.rangeExtension} is null or ${table.rangeExtension} in ('buyer', 'seller', 'none')`
+    ),
+    check(
+      "ltar_records_tails_check",
+      sql`${table.tails} is null or ${table.tails} in ('buyer', 'seller', 'none')`
+    ),
+    check(
+      "ltar_records_composite_day_check",
+      sql`${table.compositeDay} is null or ${table.compositeDay} in ('buyer', 'seller', 'none')`
+    ),
+    check(
+      "ltar_records_overall_intent_check",
+      sql`${table.overallIntent} is null or ${table.overallIntent} in ('higher', 'lower', 'neutral')`
+    ),
+    check(
+      "ltar_records_day_volume_trend_check",
+      sql`${table.dayVolumeTrend} is null or ${table.dayVolumeTrend} in ('higher', 'lower', 'unchanged')`
+    ),
+    check(
+      "ltar_records_auction_avg_volume_trend_check",
+      sql`${table.auctionAvgVolumeTrend} is null or ${table.auctionAvgVolumeTrend} in ('higher', 'lower', 'unchanged')`
+    ),
+    check(
+      "ltar_records_va_position_check",
+      sql`${table.vaPosition} is null or ${table.vaPosition} in ('higher', 'overlap_higher', 'lower', 'overlap_lower', 'unchanged')`
+    ),
+    check(
+      "ltar_records_va_width_check",
+      sql`${table.vaWidth} is null or ${table.vaWidth} in ('wider', 'average', 'narrower')`
+    ),
+    check(
+      "ltar_records_expectation_verdict_check",
+      sql`${table.expectationVerdict} is null or ${table.expectationVerdict} in ('fulfilled', 'partial', 'failed')`
+    ),
+    uniqueIndex("ltar_records_user_market_day_unique").on(
+      table.userId,
+      table.market,
+      table.tradingDay
+    ),
+    index("ltar_records_user_day_idx").on(table.userId, table.tradingDay),
+  ]
+);
+
+export type LtarRecord = typeof ltarRecords.$inferSelect;
+export type InsertLtarRecord = typeof ltarRecords.$inferInsert;
