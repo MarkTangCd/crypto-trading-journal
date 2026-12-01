@@ -69,9 +69,24 @@ import {
   createSetup,
   updateSetup,
   deleteSetup,
+  // Plugins
+  getPluginSettings,
+  setPluginEnabled,
+  // LTAR
+  countLtarRecords,
+  listLtarRecords,
+  listLtarMarkets,
+  getLtarRecordRow,
+  getPreviousLtarRecord,
+  findLtarRecord,
+  createLtarRecord,
+  updateLtarRecord,
+  addLtarChartImage,
+  removeLtarChartImage,
+  deleteLtarRecord,
 } from "./db";
 import type { TrpcContext } from "./_core/context";
-import type { Account, Goal, Plan, Trade } from "../drizzle/schema";
+import type { Account, Goal, LtarRecord, Plan, Trade } from "../drizzle/schema";
 import { normalize as normalizeDecimal } from "./_core/decimal";
 import {
   DECIMAL_PATTERN,
@@ -88,6 +103,18 @@ import {
   TRADING_PAIR_RE,
 } from "@shared/const";
 import { isEmptyDoc, richTextDocSchema } from "@shared/richText";
+import { PLUGIN_IDS } from "@shared/plugins";
+import {
+  EXPECTATION_VERDICTS,
+  INTENT_SIDES,
+  LTAR_MARKET_MAX,
+  OVERALL_INTENTS,
+  VA_POSITIONS,
+  VA_WIDTHS,
+  VOLUME_TRENDS,
+  isTradingDay,
+  normalizeMarket,
+} from "@shared/ltar";
 import { fetchCandles } from "./_core/coinank";
 import {
   getActiveConversation,
@@ -244,6 +271,7 @@ function notFound(
     | "Journal entry"
     | "Trade"
     | "Image"
+    | "LTAR record"
 ): TRPCError {
   return new TRPCError({ code: "NOT_FOUND", message: `${what} not found` });
 }
@@ -340,6 +368,32 @@ async function requireOpenPlan(
     throw new TRPCError({ code: "CONFLICT", message: "Plan is closed" });
   }
   return plan;
+}
+
+const ltarMarket = z
+  .string()
+  .transform(normalizeMarket)
+  .pipe(z.string().min(1).max(LTAR_MARKET_MAX));
+const ltarTradingDay = z.string().refine(isTradingDay, "Invalid trading day");
+const intentSide = z.enum(INTENT_SIDES).nullable().optional();
+const volumeTrend = z.enum(VOLUME_TRENDS).nullable().optional();
+const ltarVolume = z.number().finite().nonnegative().nullable().optional();
+const ltarPrice = z.number().finite().positive().nullable().optional();
+
+async function requireLtarRecord(
+  ctx: TrpcContext,
+  recordId: number
+): Promise<LtarRecord> {
+  const record = await getLtarRecordRow(ctx.user.id, recordId);
+  if (!record) throw notFound("LTAR record");
+  return record;
+}
+
+// When all three are set, the value area must read val <= poc <= vah.
+function vaInOrder(vah: number | null, poc: number | null, val: number | null) {
+  return vah === null || poc === null || val === null
+    ? true
+    : val <= poc && poc <= vah;
 }
 
 export const appRouter = router({
@@ -1152,6 +1206,169 @@ export const appRouter = router({
           input.conditionId
         );
         if (!deleted) throw notFound("Journal entry");
+        return { success: true };
+      }),
+  }),
+
+  // Bundled feature toggles. Enabled state is UI visibility only; plugin
+  // procedures are never gated by it.
+  plugin: router({
+    state: publicProcedure.query(async ({ ctx }) => {
+      const [enabledPluginIds, ltar] = await Promise.all([
+        getPluginSettings(ctx.user.id),
+        countLtarRecords(ctx.user.id),
+      ]);
+      return { enabledPluginIds, recordCounts: { ltar } };
+    }),
+
+    setEnabled: publicProcedure
+      .input(z.object({ pluginId: z.enum(PLUGIN_IDS), enabled: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        return setPluginEnabled(ctx.user.id, input.pluginId, input.enabled);
+      }),
+  }),
+
+  // Long-term activity record: one market's reading per trading day.
+  ltar: router({
+    list: publicProcedure
+      .input(
+        z.object({ market: ltarMarket.optional(), q: z.string().optional() })
+      )
+      .query(async ({ ctx, input }) => {
+        return listLtarRecords(ctx.user.id, input);
+      }),
+
+    markets: publicProcedure.query(async ({ ctx }) => {
+      return listLtarMarkets(ctx.user.id);
+    }),
+
+    get: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const record = await requireLtarRecord(ctx, input.id);
+        const previous = await getPreviousLtarRecord(
+          ctx.user.id,
+          record.market,
+          record.tradingDay
+        );
+        return { record, previous: previous ?? null };
+      }),
+
+    create: publicProcedure
+      .input(z.object({ market: ltarMarket, tradingDay: ltarTradingDay }))
+      .mutation(async ({ ctx, input }) => {
+        return createLtarRecord(ctx.user.id, input.market, input.tradingDay);
+      }),
+
+    update: publicProcedure
+      .input(
+        z.object({
+          id: z.number(),
+          market: ltarMarket.optional(),
+          tradingDay: ltarTradingDay.optional(),
+          rotationFactor: intentSide,
+          rotationFactorValue: z.number().int().finite().nullable().optional(),
+          rangeExtension: intentSide,
+          tails: intentSide,
+          compositeDay: intentSide,
+          overallIntent: z.enum(OVERALL_INTENTS).nullable().optional(),
+          intentComment: richTextField,
+          dayVolume: ltarVolume,
+          dayVolumeTrend: volumeTrend,
+          auctionAvgVolume: ltarVolume,
+          auctionAvgVolumeTrend: volumeTrend,
+          vaPosition: z.enum(VA_POSITIONS).nullable().optional(),
+          vah: ltarPrice,
+          poc: ltarPrice,
+          val: ltarPrice,
+          vaWidth: z.enum(VA_WIDTHS).nullable().optional(),
+          performanceComment: richTextField,
+          expectation: richTextField,
+          expectationVerdict: z
+            .enum(EXPECTATION_VERDICTS)
+            .nullable()
+            .optional(),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const { id, ...patch } = input;
+        const record = await requireLtarRecord(ctx, id);
+        const merged = { ...record, ...patch };
+        if (!vaInOrder(merged.vah, merged.poc, merged.val)) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Value area must satisfy VAL <= POC <= VAH",
+          });
+        }
+        let updatedAt: Date | undefined;
+        try {
+          updatedAt = await updateLtarRecord(ctx.user.id, id, patch);
+        } catch (error) {
+          // The unique (market, tradingDay) index rejected the merged pair.
+          const taken = await findLtarRecord(
+            ctx.user.id,
+            merged.market,
+            merged.tradingDay
+          );
+          if (taken !== undefined && taken !== id) {
+            throw new TRPCError({
+              code: "CONFLICT",
+              message: "A record for this market and trading day exists",
+            });
+          }
+          throw error;
+        }
+        if (!updatedAt) throw notFound("LTAR record");
+        return { updatedAt };
+      }),
+
+    addChartImage: publicProcedure
+      .input(z.object({ id: z.number(), imageId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const record = await requireLtarRecord(ctx, input.id);
+        const owner = await getImageOwner(ctx.user.id, input.imageId);
+        if (owner?.ownerKind !== "ltar_record" || owner.ownerId !== record.id) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Image does not belong to this record",
+          });
+        }
+        if (
+          !record.chartImageIds.includes(input.imageId) &&
+          record.chartImageIds.length >= SLOT_IMAGE_MAX
+        ) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `A slot holds at most ${SLOT_IMAGE_MAX} images`,
+          });
+        }
+        const imageIds = await addLtarChartImage(
+          ctx.user.id,
+          record.id,
+          input.imageId
+        );
+        if (!imageIds) throw notFound("LTAR record");
+        return { imageIds };
+      }),
+
+    // The image row is orphaned, not deleted.
+    removeChartImage: publicProcedure
+      .input(z.object({ id: z.number(), imageId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const imageIds = await removeLtarChartImage(
+          ctx.user.id,
+          input.id,
+          input.imageId
+        );
+        if (!imageIds) throw notFound("LTAR record");
+        return { imageIds };
+      }),
+
+    delete: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const deleted = await deleteLtarRecord(ctx.user.id, input.id);
+        if (!deleted) throw notFound("LTAR record");
         return { success: true };
       }),
   }),
