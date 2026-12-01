@@ -27,6 +27,7 @@ import PluginGate from "./components/PluginGate";
 const PlanDetail = lazy(() => import("./pages/PlanDetail"));
 const JournalSetups = lazy(() => import("./pages/JournalSetups"));
 const JournalEntry = lazy(() => import("./pages/JournalEntry"));
+const LtarRecord = lazy(() => import("./pages/LtarRecord"));
 
 const LAZY_FALLBACK = (
   <div className="flex items-center justify-center min-h-[400px]">
@@ -72,6 +73,13 @@ function Router() {
         <Route path="/ltar">
           <PluginGate pluginId="ltar">
             <Ltar />
+          </PluginGate>
+        </Route>
+        <Route path="/ltar/:id">
+          <PluginGate pluginId="ltar">
+            <Suspense fallback={LAZY_FALLBACK}>
+              <LtarRecord />
+            </Suspense>
           </PluginGate>
         </Route>
         <Route path="/404" component={NotFound} />
