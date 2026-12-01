@@ -56,6 +56,7 @@ import {
   type Setup,
   ltarRecords,
   type LtarRecord,
+  pluginSettings,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 import { ANONYMOUS_OPEN_ID, ANONYMOUS_USER_NAME } from "@shared/const";
@@ -69,7 +70,8 @@ import type {
   JOURNAL_SLOTS,
   SyncErrorCode,
 } from "@shared/const";
-import type { RichTextDoc } from "@shared/richText";
+import { richTextPlainText, type RichTextDoc } from "@shared/richText";
+import { PLUGIN_IDS, type PluginId } from "@shared/plugins";
 
 type JournalSlot = (typeof JOURNAL_SLOTS)[number];
 
@@ -2123,6 +2125,351 @@ export async function deleteSetup(
         )
       );
     await db.delete(setups).where(eq(setups.id, setupId));
+    return true;
+  });
+}
+
+// ============ Plugins ============
+
+function isPluginId(id: string): id is PluginId {
+  return (PLUGIN_IDS as string[]).includes(id);
+}
+
+/** Enabled plugin ids in catalogue order; [] when the trader never toggled. */
+export async function getPluginSettings(userId: number): Promise<PluginId[]> {
+  const db = await getDb();
+  if (!db) return [];
+
+  const [row] = await db
+    .select({ enabledPluginIds: pluginSettings.enabledPluginIds })
+    .from(pluginSettings)
+    .where(eq(pluginSettings.userId, userId))
+    .limit(1);
+  return row ? row.enabledPluginIds.filter(isPluginId) : [];
+}
+
+/** Turn one plugin on or off; returns the resulting enabled ids. */
+export async function setPluginEnabled(
+  userId: number,
+  pluginId: PluginId,
+  enabled: boolean
+): Promise<PluginId[]> {
+  return runInSqliteTransaction(async db => {
+    const [row] = await db
+      .select({ enabledPluginIds: pluginSettings.enabledPluginIds })
+      .from(pluginSettings)
+      .where(eq(pluginSettings.userId, userId))
+      .limit(1);
+    const current = new Set(row?.enabledPluginIds ?? []);
+    if (enabled) current.add(pluginId);
+    else current.delete(pluginId);
+    const next = PLUGIN_IDS.filter(id => current.has(id));
+
+    const now = new Date();
+    await db
+      .insert(pluginSettings)
+      .values({ userId, enabledPluginIds: next, updatedAt: now })
+      .onConflictDoUpdate({
+        target: pluginSettings.userId,
+        set: { enabledPluginIds: next, updatedAt: now },
+      });
+    return next;
+  });
+}
+
+// ============ LTAR ============
+
+export type LtarRecordPatch = Partial<
+  Omit<
+    LtarRecord,
+    "id" | "userId" | "chartImageIds" | "createdAt" | "updatedAt"
+  >
+>;
+
+export type LtarListRow = Pick<
+  LtarRecord,
+  | "id"
+  | "market"
+  | "tradingDay"
+  | "overallIntent"
+  | "vaPosition"
+  | "expectationVerdict"
+>;
+
+export type LtarSummary = {
+  verified: number;
+  fulfilled: number;
+  partial: number;
+  failed: number;
+};
+
+export type LtarPrevious = Pick<
+  LtarRecord,
+  "id" | "tradingDay" | "expectation" | "expectationVerdict"
+>;
+
+export async function countLtarRecords(userId: number): Promise<number> {
+  const db = await getDb();
+  if (!db) return 0;
+
+  const [row] = await db
+    .select({ n: count() })
+    .from(ltarRecords)
+    .where(eq(ltarRecords.userId, userId));
+  return row?.n ?? 0;
+}
+
+/**
+ * Newest trading day first. `q` matches the plain text of the three rich
+ * texts, case-insensitively; the summary follows the same filter.
+ */
+export async function listLtarRecords(
+  userId: number,
+  filter: { market?: string; q?: string }
+): Promise<{ rows: LtarListRow[]; summary: LtarSummary }> {
+  const summary: LtarSummary = {
+    verified: 0,
+    fulfilled: 0,
+    partial: 0,
+    failed: 0,
+  };
+  const db = await getDb();
+  if (!db) return { rows: [], summary };
+
+  const found = await db
+    .select({
+      id: ltarRecords.id,
+      market: ltarRecords.market,
+      tradingDay: ltarRecords.tradingDay,
+      overallIntent: ltarRecords.overallIntent,
+      vaPosition: ltarRecords.vaPosition,
+      expectationVerdict: ltarRecords.expectationVerdict,
+      intentComment: ltarRecords.intentComment,
+      performanceComment: ltarRecords.performanceComment,
+      expectation: ltarRecords.expectation,
+    })
+    .from(ltarRecords)
+    .where(
+      and(
+        eq(ltarRecords.userId, userId),
+        filter.market === undefined
+          ? undefined
+          : eq(ltarRecords.market, filter.market)
+      )
+    )
+    .orderBy(desc(ltarRecords.tradingDay), desc(ltarRecords.id));
+
+  const q = filter.q?.trim().toLowerCase() ?? "";
+  const rows: LtarListRow[] = [];
+  for (const {
+    intentComment,
+    performanceComment,
+    expectation,
+    ...row
+  } of found) {
+    if (q !== "") {
+      const text = [intentComment, performanceComment, expectation]
+        .map(richTextPlainText)
+        .join(" ")
+        .toLowerCase();
+      if (!text.includes(q)) continue;
+    }
+    rows.push(row);
+    if (row.expectationVerdict !== null) {
+      summary.verified += 1;
+      summary[row.expectationVerdict] += 1;
+    }
+  }
+  return { rows, summary };
+}
+
+/** Distinct markets, the one with the latest trading day first. */
+export async function listLtarMarkets(userId: number): Promise<string[]> {
+  const db = await getDb();
+  if (!db) return [];
+
+  const rows = await db
+    .select({ market: ltarRecords.market })
+    .from(ltarRecords)
+    .where(eq(ltarRecords.userId, userId))
+    .groupBy(ltarRecords.market)
+    .orderBy(
+      desc(sql`max(${ltarRecords.tradingDay})`),
+      asc(ltarRecords.market)
+    );
+  return rows.map(row => row.market);
+}
+
+/** The same market's record with the latest earlier trading day. */
+export async function getPreviousLtarRecord(
+  userId: number,
+  market: string,
+  tradingDay: string
+): Promise<LtarPrevious | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+
+  const [row] = await db
+    .select({
+      id: ltarRecords.id,
+      tradingDay: ltarRecords.tradingDay,
+      expectation: ltarRecords.expectation,
+      expectationVerdict: ltarRecords.expectationVerdict,
+    })
+    .from(ltarRecords)
+    .where(
+      and(
+        eq(ltarRecords.userId, userId),
+        eq(ltarRecords.market, market),
+        sql`${ltarRecords.tradingDay} < ${tradingDay}`
+      )
+    )
+    .orderBy(desc(ltarRecords.tradingDay))
+    .limit(1);
+  return row;
+}
+
+export async function findLtarRecord(
+  userId: number,
+  market: string,
+  tradingDay: string
+): Promise<number | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+
+  const [row] = await db
+    .select({ id: ltarRecords.id })
+    .from(ltarRecords)
+    .where(
+      and(
+        eq(ltarRecords.userId, userId),
+        eq(ltarRecords.market, market),
+        eq(ltarRecords.tradingDay, tradingDay)
+      )
+    )
+    .limit(1);
+  return row?.id;
+}
+
+/** Returns the existing record's id when the (market, tradingDay) pair exists. */
+export async function createLtarRecord(
+  userId: number,
+  market: string,
+  tradingDay: string
+): Promise<{ id: number; existed: boolean }> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const existing = await findLtarRecord(userId, market, tradingDay);
+  if (existing !== undefined) return { id: existing, existed: true };
+  try {
+    const [row] = await db
+      .insert(ltarRecords)
+      .values({ userId, market, tradingDay })
+      .returning({ id: ltarRecords.id });
+    return { id: row.id, existed: false };
+  } catch (error) {
+    // A concurrent create of the same pair won the unique index.
+    const raced = await findLtarRecord(userId, market, tradingDay);
+    if (raced === undefined) throw error;
+    return { id: raced, existed: true };
+  }
+}
+
+/**
+ * Returns the new updatedAt, or undefined when the record is not the user's.
+ * Throws on a (market, tradingDay) unique violation.
+ */
+export async function updateLtarRecord(
+  userId: number,
+  recordId: number,
+  patch: LtarRecordPatch
+): Promise<Date | undefined> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const [row] = await db
+    .update(ltarRecords)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(and(eq(ltarRecords.id, recordId), eq(ltarRecords.userId, userId)))
+    .returning({ updatedAt: ltarRecords.updatedAt });
+  return row?.updatedAt;
+}
+
+/**
+ * Read the chart slot's image ids, apply `change`, write back when it
+ * changed, all in one transaction. Undefined when the record is not the
+ * user's.
+ */
+async function changeLtarChartImages(
+  userId: number,
+  recordId: number,
+  change: (ids: number[]) => number[]
+): Promise<number[] | undefined> {
+  return runInSqliteTransaction(async db => {
+    const [row] = await db
+      .select({ chartImageIds: ltarRecords.chartImageIds })
+      .from(ltarRecords)
+      .where(and(eq(ltarRecords.id, recordId), eq(ltarRecords.userId, userId)))
+      .limit(1);
+    if (!row) return undefined;
+
+    const next = change(row.chartImageIds);
+    if (next === row.chartImageIds) return next;
+
+    await db
+      .update(ltarRecords)
+      .set({ chartImageIds: next, updatedAt: new Date() })
+      .where(eq(ltarRecords.id, recordId));
+    return next;
+  });
+}
+
+/** Append to the chart slot; no-op when the image is already in it. */
+export async function addLtarChartImage(
+  userId: number,
+  recordId: number,
+  imageId: number
+): Promise<number[] | undefined> {
+  return changeLtarChartImages(userId, recordId, ids =>
+    ids.includes(imageId) ? ids : [...ids, imageId]
+  );
+}
+
+/** Remove from the chart slot; no-op when absent. The image row stays. */
+export async function removeLtarChartImage(
+  userId: number,
+  recordId: number,
+  imageId: number
+): Promise<number[] | undefined> {
+  return changeLtarChartImages(userId, recordId, ids =>
+    ids.includes(imageId) ? ids.filter(id => id !== imageId) : ids
+  );
+}
+
+/** Delete a record with its images, atomically. */
+export async function deleteLtarRecord(
+  userId: number,
+  recordId: number
+): Promise<boolean> {
+  return runInSqliteTransaction(async db => {
+    const [owned] = await db
+      .select({ id: ltarRecords.id })
+      .from(ltarRecords)
+      .where(and(eq(ltarRecords.id, recordId), eq(ltarRecords.userId, userId)))
+      .limit(1);
+    if (!owned) return false;
+
+    await db
+      .delete(images)
+      .where(
+        and(
+          eq(images.ownerKind, "ltar_record"),
+          eq(images.ownerId, recordId),
+          eq(images.userId, userId)
+        )
+      );
+    await db.delete(ltarRecords).where(eq(ltarRecords.id, recordId));
     return true;
   });
 }
