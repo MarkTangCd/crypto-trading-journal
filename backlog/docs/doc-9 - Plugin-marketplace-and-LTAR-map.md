@@ -3,7 +3,7 @@ id: doc-9
 title: Plugin marketplace and LTAR map
 type: other
 created_date: '2026-12-01 13:19'
-updated_date: '2026-12-01 13:31'
+updated_date: '2026-12-01 13:33'
 ---
 ## Destination
 
@@ -30,6 +30,8 @@ Settled directly with the trader while charting; later tickets build on these an
 - [Plugin marketplace: enabled-state storage and disabled behaviour](backlog/tasks/task-105%20-%20Plugin-marketplace-enabled-state-storage-and-disabled-behaviour.md) (task-105) — `plugin_settings` table with `enabledPluginIds` JSON; catalogue `PLUGINS` in `shared/plugins.ts`; own `/plugins` page + nav item; disabled plugin routes redirect to `/plugins`, server procedures ungated; all plugins off by default, toggle saves instantly.
 
 - [LTAR field model](backlog/tasks/task-106%20-%20LTAR-field-model.md) (task-106) — only market + tradingDay required; four intent items buyer/seller/none (rotation factor also an integer that preselects side); overallIntent higher/lower/neutral; volume figures + trader-chosen trends; vaPosition 5-state and vaWidth 3-state never derived; optional VAH/POC/VAL ordered; three rich-text fields; GLOSSARY Plugins + LTAR sections added.
+
+- [Overall intent suggestion and override](backlog/tasks/task-107%20-%20Overall-intent-suggestion-and-override.md) (task-107) — buyer−seller count ≥2 → 高, ≤−2 → 低, else 中性, none counted → no suggestion; computed by `suggestOverallIntent` in `shared/ltar.ts`, never stored; overallIntent only set by the trader, no override flag, “≠” derived on the record page only; clicking a selected segment clears it (all LTAR enums).
 
 ## Not yet specified
 
