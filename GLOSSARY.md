@@ -187,3 +187,72 @@ the net realized PnL of every linked trade divided by the planned risk
 (planned entry-to-stop distance times the total quantity traded). Known only
 once every linked trade has closed.
 _Avoid_: Realized R:R, actual ratio, R multiple, return
+
+## Plugins
+
+**Plugin**:
+An optional feature bundled with the app that stays hidden until the trader
+turns it on in the plugin marketplace. Turning it off hides its pages and
+keeps its data. No plugin is loaded from outside the app.
+_Avoid_: Extension, add-on, module, app
+
+**Plugin marketplace**:
+The page at `/plugins` listing every bundled plugin with an on/off switch.
+_Avoid_: Plugin store, extensions page, plugin settings
+
+## LTAR
+
+**LTAR record**:
+One long-term activity record (长期活动记录, from Dalton's _Mind Over
+Markets_): the trader's reading of one market on one trading day — its
+intent, its performance and the expected outcome. At most one per market
+per trading day. Not linked to plans, journal entries or trades.
+_Avoid_: LTAR entry, daily note, market log, journal entry
+
+**Market** (LTAR):
+The free-text name of the instrument an LTAR record reads, stored in
+uppercase. Not tied to exchange symbols.
+_Avoid_: Symbol, pair, ticker
+
+**Trading day**:
+The calendar day an LTAR record belongs to, a `YYYY-MM-DD` label defaulting
+to today in UTC+8 and freely changed by the trader for night sessions.
+_Avoid_: Date, session, day
+
+**Intent items**:
+The four signs of directional intent (意愿方向), each read as buyer, seller
+or none: rotation factor (震荡因子, with its optional integer sum), range
+extension (区间延伸), tails (影线) and composite day (买方/卖方复合交易日).
+_Avoid_: Signals, indicators, factors
+
+**Overall intent**:
+The trader's verdict on the day's directional intent: higher, lower or
+neutral (高 / 低 / 中性).
+_Avoid_: Bias, direction, sentiment
+
+**Volume trend**:
+Whether the day's volume (当日) and the trader's chosen auction-average
+baseline (竞价平均) came in higher, lower or unchanged, each with an
+optional raw figure in a unit the trader keeps consistent per market.
+_Avoid_: Volume signal, volume change
+
+**VA position**:
+Where the day's value area sits against the previous day's: higher,
+overlapping-higher, lower, overlapping-lower or unchanged (较高 / OL高 /
+较低 / OL低 / 不变). Chosen by the trader, never computed from VAH/POC/VAL.
+_Avoid_: Value placement, VA shift
+
+**VA width**:
+Whether the day's value area is wider, average or narrower than usual
+(较宽 / 一般 / 较窄), as the trader judges it.
+_Avoid_: VA range, value size
+
+**Expectation**:
+The trader's written forecast drawn from an LTAR record (预期结果).
+_Avoid_: Prediction, scenario, outcome, plan
+
+**Expectation verdict**:
+The trader's later judgement of an LTAR record's expectation: fulfilled,
+partial or failed (已兑现 / 部分兑现 / 失效); unverified until set. Usually
+given from the same market's next record, editable any time.
+_Avoid_: Scenario outcome, result, hit, miss
