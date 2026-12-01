@@ -14,6 +14,8 @@ import { useIsMobile } from "@/hooks/useMobile";
 import {
   BarChart3,
   BookOpen,
+  Blocks,
+  CalendarRange,
   FileText,
   Flag,
   NotebookPen,
@@ -27,16 +29,19 @@ import {
 import { AccountSwitcher } from "./AccountSwitcher";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
+import { useLtar } from "./ltar-prototype/store";
 
-const menuItems = [
+const baseMenuItems = [
   { icon: BarChart3, label: "Dashboard", path: "/" },
   { icon: Flag, label: "Goals", path: "/goals" },
   { icon: NotebookPen, label: "Plans", path: "/plans" },
   { icon: FileText, label: "Trades", path: "/trades" },
   { icon: BookOpen, label: "Journal", path: "/journal" },
+  { icon: CalendarRange, label: "LTAR", path: "/ltar" },
   { icon: Sparkles, label: "Pre-Trade", path: "/pre-trade" },
   { icon: Wallet, label: "Accounts", path: "/accounts" },
   { icon: Wrench, label: "Tools", path: "/tools" },
+  { icon: Blocks, label: "Plugins", path: "/plugins" },
   { icon: Settings, label: "Settings", path: "/settings" },
 ];
 
@@ -85,6 +90,11 @@ function DashboardLayoutContent({
 }: DashboardLayoutContentProps) {
   const [location, setLocation] = useLocation();
   const { state, toggleSidebar } = useSidebar();
+  // PROTOTYPE (TASK-109): enabled plugins add their nav item.
+  const { enabledPlugins } = useLtar();
+  const menuItems = baseMenuItems.filter(
+    item => item.path !== "/ltar" || enabledPlugins.includes("ltar")
+  );
   const isCollapsed = state === "collapsed";
   const [isResizing, setIsResizing] = useState(false);
   const sidebarRef = useRef<HTMLDivElement>(null);

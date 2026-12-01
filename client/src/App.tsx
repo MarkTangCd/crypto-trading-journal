@@ -1,6 +1,7 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
+import LtarPrototype from "./pages/LtarPrototype";
 import { Loader2 } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { Route, Switch } from "wouter";
@@ -65,6 +66,9 @@ function Router() {
         <Route path="/tools" component={Tools} />
         <Route path="/tools/position-size" component={PositionSizeCalculator} />
         <Route path="/settings" component={Settings} />
+        <Route path="/plugins" component={LtarPrototype} />
+        <Route path="/ltar" component={LtarPrototype} />
+        <Route path="/ltar/:id" component={LtarPrototype} />
         <Route path="/404" component={NotFound} />
         <Route component={NotFound} />
       </Switch>
