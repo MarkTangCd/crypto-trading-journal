@@ -3,7 +3,7 @@ id: doc-9
 title: Plugin marketplace and LTAR map
 type: other
 created_date: '2026-12-01 13:19'
-updated_date: '2026-12-01 13:48'
+updated_date: '2026-12-01 13:54'
 ---
 ## Destination
 
@@ -36,6 +36,8 @@ Settled directly with the trader while charting; later tickets build on these an
 - [LTAR record lifecycle and creation flow](backlog/tasks/task-108%20-%20LTAR-record-lifecycle-and-creation-flow.md) (task-108) — Plans-style create (market datalist defaulting to the latest, date defaulting to today) then jump; duplicate on create opens the existing record, duplicate on edit is CONFLICT and reverts; no state, always editable, Plans/Journal autosave; confirmed delete cascades images, previous-expectation strip recomputes on read.
 
 - [Prototype the plugin marketplace and LTAR pages](backlog/tasks/task-109%20-%20Prototype-the-plugin-marketplace-and-LTAR-pages.md) (task-109) — variant A chosen as is: record page as a ledger of rows closed by a double-rule sum line with the overall intent at display scale; previous-expectation strip on top; screenshots only in one header chart slot (fog resolved); list page with the fulfilment rate as display hero. Prototype on branch `prototype/ltar-ui` (06849cf).
+
+- [Write the Plugin marketplace and LTAR spec and break it into implementation tasks](backlog/tasks/task-110%20-%20Write-the-Plugin-marketplace-and-LTAR-spec-and-break-it-into-implementation-tasks.md) (task-110) — spec locked as doc-10; fulfilment rate = fulfilled ÷ verified, search extracts plain text on read, chart slot = `chartImageIds`; build chain task-111 → task-118 (shared → schema → db → tRPC → /plugins → /ltar → record page ×2).
 
 ## Not yet specified
 
