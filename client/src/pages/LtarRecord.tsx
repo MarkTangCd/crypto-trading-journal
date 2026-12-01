@@ -1,5 +1,7 @@
 import { ImageSlot } from "@/components/journal/ImageSlot";
 import { ExpectationBlock } from "@/components/ltar/ExpectationBlock";
+import { IntentBlock } from "@/components/ltar/IntentBlock";
+import { PerformanceBlock } from "@/components/ltar/PerformanceBlock";
 import { PreviousExpectation } from "@/components/ltar/PreviousExpectation";
 import { RecordHeader } from "@/components/ltar/RecordHeader";
 import { trpc } from "@/lib/trpc";
@@ -93,6 +95,10 @@ function RecordPage({
         previous={previous}
         onSaved={setSavedAt}
       />
+
+      <IntentBlock record={record} onSaved={setSavedAt} />
+
+      <PerformanceBlock record={record} onSaved={setSavedAt} />
 
       <ExpectationBlock record={record} onSaved={setSavedAt} />
     </div>

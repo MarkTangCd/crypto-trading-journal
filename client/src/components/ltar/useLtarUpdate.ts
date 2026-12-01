@@ -15,10 +15,13 @@ export function useLtarUpdate(
     toast.error(error.message || "failed to save record");
 
   const update = trpc.ltar.update.useMutation({
+    // Returned so mutateAsync resolves once the record is refetched.
     onSuccess: ({ updatedAt }) => {
       onSaved(updatedAt);
-      utils.ltar.get.invalidate({ id: recordId });
-      utils.ltar.list.invalidate();
+      return Promise.all([
+        utils.ltar.get.invalidate({ id: recordId }),
+        utils.ltar.list.invalidate(),
+      ]);
     },
     onError,
   });
