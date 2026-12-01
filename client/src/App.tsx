@@ -19,6 +19,9 @@ import PreTrade from "./pages/PreTrade";
 import Tools from "./pages/Tools";
 import PositionSizeCalculator from "./pages/PositionSizeCalculator";
 import Settings from "./pages/Settings";
+import Plugins from "./pages/Plugins";
+import Ltar from "./pages/Ltar";
+import PluginGate from "./components/PluginGate";
 
 // Lazy so the rich-text editor only loads on the pages that use it.
 const PlanDetail = lazy(() => import("./pages/PlanDetail"));
@@ -65,6 +68,12 @@ function Router() {
         <Route path="/tools" component={Tools} />
         <Route path="/tools/position-size" component={PositionSizeCalculator} />
         <Route path="/settings" component={Settings} />
+        <Route path="/plugins" component={Plugins} />
+        <Route path="/ltar">
+          <PluginGate pluginId="ltar">
+            <Ltar />
+          </PluginGate>
+        </Route>
         <Route path="/404" component={NotFound} />
         <Route component={NotFound} />
       </Switch>
