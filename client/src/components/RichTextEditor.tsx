@@ -38,6 +38,7 @@ export function RichTextEditor({
   placeholder,
   className,
   debounceMs = AUTOSAVE_MS,
+  allowImages = true,
 }: {
   owner: ImageOwner;
   content: RichTextDoc | null;
@@ -47,6 +48,8 @@ export function RichTextEditor({
   className?: string;
   /** Delay before `onSave`; 0 hands every change over synchronously */
   debounceMs?: number;
+  /** false leaves out image paste / drop and image nodes */
+  allowImages?: boolean;
 }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingDoc = useRef<RichTextDoc | null>(null);
@@ -143,14 +146,19 @@ export function RichTextEditor({
         horizontalRule: false,
         link: { openOnClick: false, autolink: true, linkOnPaste: true },
       }),
-      Image.configure({ allowBase64: false }),
-      FileHandler.configure({
-        allowedMimeTypes: [...IMAGE_MIME_TYPES],
-        consumePasteEvent: true,
-        onPaste: (ed, files) =>
-          insertImages(ed, files, ed.state.selection.anchor),
-        onDrop: (ed, files, pos) => insertImages(ed, files, pos),
-      }),
+      ...(allowImages
+        ? [
+            Image.configure({ allowBase64: false }),
+            FileHandler.configure({
+              allowedMimeTypes: [...IMAGE_MIME_TYPES],
+              consumePasteEvent: true,
+              onPaste: (ed: Editor, files: File[]) =>
+                insertImages(ed, files, ed.state.selection.anchor),
+              onDrop: (ed: Editor, files: File[], pos: number) =>
+                insertImages(ed, files, pos),
+            }),
+          ]
+        : []),
       Placeholder.configure({ placeholder: placeholder ?? "" }),
     ],
     content: content ?? undefined,
