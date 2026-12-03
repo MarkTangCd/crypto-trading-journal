@@ -51,6 +51,8 @@ const entry = (
   trades: [trade(1), trade(2)],
   setups: [],
   actualR: null,
+  executedPlan: null,
+  executedScenario: null,
   ...overrides,
 });
 
@@ -88,6 +90,9 @@ vi.mock("./db", () => ({
   getImageOwner: vi.fn(),
   getTradeById: vi.fn(),
   getSetupRow: vi.fn(),
+  getPlan: vi.fn(),
+  listExecutablePlans: vi.fn().mockResolvedValue([]),
+  setJournalEntryExecutedPlan: vi.fn(),
 }));
 
 const uniqueViolation = new Error(
@@ -127,6 +132,32 @@ describe("Journal Router", () => {
     vi.mocked(db.removeSlotImage).mockResolvedValue([]);
     vi.mocked(db.setJournalEntryReviewedAt).mockResolvedValue(entry());
     vi.mocked(db.deleteJournalEntry).mockResolvedValue(true);
+    vi.mocked(db.setJournalEntryExecutedPlan).mockResolvedValue(savedAt);
+    vi.mocked(db.getPlan).mockResolvedValue({
+      id: 5,
+      userId: 1,
+      symbol: "BTCUSDT",
+      marketContext: null,
+      closedAt: null,
+      createdAt: new Date(1000),
+      updatedAt: new Date(1000),
+      scenarios: [
+        {
+          id: 50,
+          planId: 5,
+          name: "Breakout",
+          side: "long",
+          primaryTimeFrame: "4H",
+          content: null,
+          outcome: null,
+          createdAt: new Date(1000),
+          updatedAt: new Date(1000),
+          entryCount: 0,
+        },
+      ],
+      observations: [],
+      executedBy: [],
+    });
     vi.mocked(db.getImageOwner).mockResolvedValue({
       ownerKind: "journal_entry",
       ownerId: 1,
@@ -364,6 +395,115 @@ describe("Journal Router", () => {
       await expect(
         caller.journal.setSetups({ id: 1, setupIds: [] })
       ).rejects.toMatchObject({ code: "CONFLICT" });
+    });
+  });
+
+  describe("executed plan", () => {
+    it("executablePlans lists the user's plans on the entry's symbol", async () => {
+      await caller.journal.executablePlans({ id: 1 });
+      expect(db.listExecutablePlans).toHaveBeenCalledWith(1, "BTCUSDT");
+    });
+
+    it("executablePlans on an unknown entry → NOT_FOUND", async () => {
+      vi.mocked(db.getJournalEntry).mockResolvedValue(undefined);
+      await expect(
+        caller.journal.executablePlans({ id: 99 })
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      expect(db.listExecutablePlans).not.toHaveBeenCalled();
+    });
+
+    it("sets a plan and scenario and returns updatedAt", async () => {
+      await expect(
+        caller.journal.setExecutedPlan({ id: 1, planId: 5, scenarioId: 50 })
+      ).resolves.toEqual({ updatedAt: savedAt });
+      expect(db.getPlan).toHaveBeenCalledWith(1, 5);
+      expect(db.setJournalEntryExecutedPlan).toHaveBeenCalledWith(1, 1, 5, 50);
+    });
+
+    it("sets a plan without a scenario", async () => {
+      await caller.journal.setExecutedPlan({
+        id: 1,
+        planId: 5,
+        scenarioId: null,
+      });
+      expect(db.setJournalEntryExecutedPlan).toHaveBeenCalledWith(
+        1,
+        1,
+        5,
+        null
+      );
+    });
+
+    it("clears with { null, null }", async () => {
+      await expect(
+        caller.journal.setExecutedPlan({
+          id: 1,
+          planId: null,
+          scenarioId: null,
+        })
+      ).resolves.toEqual({ updatedAt: savedAt });
+      expect(db.getPlan).not.toHaveBeenCalled();
+      expect(db.setJournalEntryExecutedPlan).toHaveBeenCalledWith(
+        1,
+        1,
+        null,
+        null
+      );
+    });
+
+    it("answers CONFLICT for a reviewed entry", async () => {
+      vi.mocked(db.getJournalEntry).mockResolvedValue(reviewed);
+      await expect(
+        caller.journal.setExecutedPlan({
+          id: 1,
+          planId: null,
+          scenarioId: null,
+        })
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      expect(db.setJournalEntryExecutedPlan).not.toHaveBeenCalled();
+    });
+
+    it("rejects a scenario without a plan with BAD_REQUEST", async () => {
+      await expect(
+        caller.journal.setExecutedPlan({ id: 1, planId: null, scenarioId: 50 })
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(db.setJournalEntryExecutedPlan).not.toHaveBeenCalled();
+    });
+
+    it("answers NOT_FOUND for an unknown plan", async () => {
+      vi.mocked(db.getPlan).mockResolvedValue(undefined);
+      await expect(
+        caller.journal.setExecutedPlan({ id: 1, planId: 99, scenarioId: null })
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      expect(db.setJournalEntryExecutedPlan).not.toHaveBeenCalled();
+    });
+
+    it("answers NOT_FOUND for a scenario not of that plan", async () => {
+      await expect(
+        caller.journal.setExecutedPlan({ id: 1, planId: 5, scenarioId: 99 })
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      expect(db.setJournalEntryExecutedPlan).not.toHaveBeenCalled();
+    });
+
+    it("rejects a plan on another symbol with BAD_REQUEST", async () => {
+      vi.mocked(db.getJournalEntry).mockResolvedValue(
+        entry({ symbol: "ETHUSDT" })
+      );
+      await expect(
+        caller.journal.setExecutedPlan({ id: 1, planId: 5, scenarioId: null })
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(db.setJournalEntryExecutedPlan).not.toHaveBeenCalled();
+    });
+
+    it("answers NOT_FOUND for an unknown entry", async () => {
+      vi.mocked(db.getJournalEntry).mockResolvedValue(undefined);
+      await expect(
+        caller.journal.setExecutedPlan({
+          id: 99,
+          planId: null,
+          scenarioId: null,
+        })
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
   });
 

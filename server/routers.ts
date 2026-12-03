@@ -42,6 +42,9 @@ import {
   reopenPlan,
   deletePlan,
   listTradeSymbols,
+  listExecutablePlans,
+  countEntriesExecutingPlan,
+  countEntriesExecutingScenario,
   // Journal
   listJournalEntries,
   getJournalEntry,
@@ -59,6 +62,7 @@ import {
   addJournalExitCondition,
   updateJournalExitCondition,
   deleteJournalExitCondition,
+  setJournalEntryExecutedPlan,
   getImageOwner,
   type JournalEntryDetail,
   // Setups
@@ -368,6 +372,16 @@ async function requireOpenPlan(
     throw new TRPCError({ code: "CONFLICT", message: "Plan is closed" });
   }
   return plan;
+}
+
+// A plan or scenario named as executed by any journal entry is pinned.
+function rejectExecuted(count: number, noun: string): void {
+  if (count > 0) {
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: `${noun} is executed by a journal entry`,
+    });
+  }
 }
 
 const ltarMarket = z
@@ -710,7 +724,13 @@ export const appRouter = router({
       )
       .mutation(async ({ ctx, input }) => {
         const { id, ...patch } = input;
-        await requireOpenPlan(ctx, id);
+        const current = await requireOpenPlan(ctx, id);
+        if (patch.symbol !== undefined && patch.symbol !== current.symbol) {
+          rejectExecuted(
+            await countEntriesExecutingPlan(ctx.user.id, id),
+            "Plan"
+          );
+        }
         const plan = await updatePlan(ctx.user.id, id, patch);
         if (!plan) throw notFound("Plan");
         return { updatedAt: plan.updatedAt };
@@ -761,6 +781,10 @@ export const appRouter = router({
       .input(z.object({ planId: z.number(), scenarioId: z.number() }))
       .mutation(async ({ ctx, input }) => {
         await requireOpenPlan(ctx, input.planId);
+        rejectExecuted(
+          await countEntriesExecutingScenario(ctx.user.id, input.scenarioId),
+          "Scenario"
+        );
         const deleted = await deleteScenario(
           ctx.user.id,
           input.planId,
@@ -864,6 +888,10 @@ export const appRouter = router({
     delete: publicProcedure
       .input(z.object({ id: z.number() }))
       .mutation(async ({ ctx, input }) => {
+        rejectExecuted(
+          await countEntriesExecutingPlan(ctx.user.id, input.id),
+          "Plan"
+        );
         const deleted = await deletePlan(ctx.user.id, input.id);
         if (!deleted) throw notFound("Plan");
         return { success: true };
@@ -1034,6 +1062,55 @@ export const appRouter = router({
         );
         if (!saved) throw notFound("Journal entry");
         return { success: true };
+      }),
+
+    executablePlans: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const entry = await requireEntry(ctx, input.id);
+        return listExecutablePlans(ctx.user.id, entry.symbol);
+      }),
+
+    // { planId: null, scenarioId: null } clears the executed plan.
+    setExecutedPlan: publicProcedure
+      .input(
+        z
+          .object({
+            id: z.number(),
+            planId: z.number().nullable(),
+            scenarioId: z.number().nullable(),
+          })
+          .refine(
+            input => input.scenarioId === null || input.planId !== null,
+            "A scenario needs its plan"
+          )
+      )
+      .mutation(async ({ ctx, input }) => {
+        const entry = await requireUnreviewedEntry(ctx, input.id);
+        if (input.planId !== null) {
+          const plan = await getPlan(ctx.user.id, input.planId);
+          if (!plan) throw notFound("Plan");
+          if (
+            input.scenarioId !== null &&
+            !plan.scenarios.some(scenario => scenario.id === input.scenarioId)
+          ) {
+            throw notFound("Scenario");
+          }
+          if (plan.symbol !== entry.symbol) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: "Plan must match the entry's symbol",
+            });
+          }
+        }
+        const updatedAt = await setJournalEntryExecutedPlan(
+          ctx.user.id,
+          input.id,
+          input.planId,
+          input.scenarioId
+        );
+        if (!updatedAt) throw notFound("Journal entry");
+        return { updatedAt };
       }),
 
     addTrade: publicProcedure

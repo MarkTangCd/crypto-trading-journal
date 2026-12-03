@@ -63,6 +63,8 @@ vi.mock("./db", () => ({
   reopenPlan: vi.fn(),
   deletePlan: vi.fn(),
   listTradeSymbols: vi.fn().mockResolvedValue(["BTCUSDT"]),
+  countEntriesExecutingPlan: vi.fn(),
+  countEntriesExecutingScenario: vi.fn(),
 }));
 
 describe("Plan Router", () => {
@@ -117,6 +119,8 @@ describe("Plan Router", () => {
     vi.mocked(db.closePlan).mockResolvedValue(closedPlan);
     vi.mocked(db.reopenPlan).mockResolvedValue(openPlan);
     vi.mocked(db.deletePlan).mockResolvedValue(true);
+    vi.mocked(db.countEntriesExecutingPlan).mockResolvedValue(0);
+    vi.mocked(db.countEntriesExecutingScenario).mockResolvedValue(0);
   });
 
   describe("reads", () => {
@@ -432,6 +436,43 @@ describe("Plan Router", () => {
           ],
         } as Parameters<typeof caller.plan.close>[0])
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+  });
+
+  describe("executed by a journal entry", () => {
+    beforeEach(() => {
+      vi.mocked(db.countEntriesExecutingPlan).mockResolvedValue(2);
+      vi.mocked(db.countEntriesExecutingScenario).mockResolvedValue(1);
+    });
+
+    it("symbol change → CONFLICT", async () => {
+      await expect(
+        caller.plan.update({ id: 1, symbol: "ETHUSDT" })
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      expect(db.countEntriesExecutingPlan).toHaveBeenCalledWith(1, 1);
+      expect(db.updatePlan).not.toHaveBeenCalled();
+    });
+
+    it("keeps other updates, same symbol included", async () => {
+      await expect(
+        caller.plan.update({ id: 1, symbol: "btcusdt", marketContext: null })
+      ).resolves.toEqual({ updatedAt: savedAt });
+      expect(db.countEntriesExecutingPlan).not.toHaveBeenCalled();
+    });
+
+    it("delete → CONFLICT", async () => {
+      await expect(caller.plan.delete({ id: 1 })).rejects.toMatchObject({
+        code: "CONFLICT",
+      });
+      expect(db.deletePlan).not.toHaveBeenCalled();
+    });
+
+    it("deleteScenario → CONFLICT", async () => {
+      await expect(
+        caller.plan.deleteScenario({ planId: 1, scenarioId: 10 })
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      expect(db.countEntriesExecutingScenario).toHaveBeenCalledWith(1, 10);
+      expect(db.deleteScenario).not.toHaveBeenCalled();
     });
   });
 
