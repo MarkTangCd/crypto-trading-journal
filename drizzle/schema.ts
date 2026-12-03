@@ -494,6 +494,10 @@ export const journalEntries = sqliteTable(
       .default(sql`'[]'`),
     /** Set by markReviewed, cleared by reopen; null while unreviewed */
     reviewedAt: integer("reviewedAt", { mode: "timestamp_ms" }),
+    /** Executed plan, same user and symbol; no FK; null = none */
+    executedPlanId: integer("executedPlanId"),
+    /** Scenario of the executed plan; no FK; null when executedPlanId is */
+    executedScenarioId: integer("executedScenarioId"),
     /** Record creation timestamp; internal */
     createdAt: integer("createdAt", { mode: "timestamp_ms" })
       .default(sql`(unixepoch() * 1000)`)
@@ -509,6 +513,8 @@ export const journalEntries = sqliteTable(
       sql`${table.emotion} is null or ${table.emotion} in ('fear', 'greed', 'frustration', 'impatience', 'hesitation', 'overconfidence', 'revenge', 'boredom', 'stress', 'fomo')`
     ),
     index("journal_entries_user_idx").on(table.userId),
+    index("journal_entries_executed_plan_idx").on(table.executedPlanId),
+    index("journal_entries_executed_scenario_idx").on(table.executedScenarioId),
   ]
 );
 
