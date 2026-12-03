@@ -63,7 +63,11 @@ export function PlanExecutedBy({
             <span>{execution.sides.join(" / ")}</span>
             <span>{letter(execution.scenarioId)}</span>
             <span className="text-right">
-              <Pnl value={execution.netPnlUsd} />
+              {execution.openTradeCount > 0 ? (
+                "—"
+              ) : (
+                <Pnl value={execution.netPnlUsd} />
+              )}
             </span>
             <span
               className={

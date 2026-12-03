@@ -228,7 +228,9 @@ full journal), and one app start against a copy of the real database.
   client joins them with `/`).
 - `tradeCount`, `openTradeCount` (`status = 'open'`).
 - `netPnlUsd`: Σ `realizedPnlUsd` of all linked trades, open ones included
-  (their realized part so far), as a number.
+  (their realized part so far), as a number. The journal list and the plan
+  page `executed by` rows show `—` in ink while `openTradeCount > 0`
+  (task-129); the entry page `net` line shows the value.
 - `actualR` (`get` only): `netPnlUsd / (|plannedEntry − plannedStopLoss| ×
 Σ quantity)`, or null when `openTradeCount > 0`, either price is null, or
   they are equal.

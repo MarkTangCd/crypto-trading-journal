@@ -160,7 +160,11 @@ export default function Journal() {
                     </td>
                     <td className={cn(TD, "text-right")}>{entry.tradeCount}</td>
                     <td className={cn(TD, "text-right")}>
-                      <Pnl value={entry.netPnlUsd} />
+                      {entry.openTradeCount > 0 ? (
+                        "—"
+                      ) : (
+                        <Pnl value={entry.netPnlUsd} />
+                      )}
                     </td>
                     <td
                       className={cn(
