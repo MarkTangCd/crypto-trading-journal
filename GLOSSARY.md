@@ -104,7 +104,8 @@ _Avoid_: PnL heatmap, trading calendar, performance calendar
 **Plan**:
 The trader's written intention for one symbol over the coming session: the
 market context, one or more scenarios, and the observations logged while it
-is open. Belongs to the trader, not to an account.
+is open. Belongs to the trader, not to an account. Journal entries may name
+it as their executed plan.
 _Avoid_: Pre-trade, session, note, trading plan (as an identifier)
 
 **Open plan / Closed plan**:
@@ -143,8 +144,16 @@ The trader's written record of one trade idea as it was taken: the setups
 it matched, the reasoning, the planned prices and the emotion going in, then
 the review once the linked trades have closed. Links one or more trades on
 one symbol from one linked account; a trade belongs to at most one entry.
+May name the plan it executed, and optionally the scenario within it.
 Belongs to the trader, not to an account.
 _Avoid_: Journal (as an identifier), log, note, trade note, diary
+
+**Executed plan / Executed scenario**:
+The plan a journal entry was taken under (执行的计划), and optionally the one
+scenario of that plan it acted on. An entry names zero or one executed plan;
+an executed scenario always belongs to the entry's executed plan and cannot
+be named without it.
+_Avoid_: Linked plan, source plan, parent plan, followed plan
 
 **Unreviewed entry / Reviewed entry**:
 A journal entry whose review the trader has not yet marked done / has marked

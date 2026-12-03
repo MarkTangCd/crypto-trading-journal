@@ -425,9 +425,120 @@ hh:mm> · reopen`; `delete entry` at the right behind a confirmation
   kind, and cross-kind dedupe (same bytes, different owner → new row).
 - Playwright e2e for the entry lifecycle is not part of v1 (map fog).
 
+## Amendment: executed plan / scenario (doc-11)
+
+Decided on the _Journal plan link map_ (doc-11): task-119 (target and
+terms), task-120 (rules), task-121 (UI placement). Vocabulary per
+`GLOSSARY.md` → _Executed plan / Executed scenario_. Implementation must not
+reopen these.
+
+### Rules
+
+1. An entry names zero or one **executed plan** and, only with it, zero or
+   one **executed scenario** of that plan. A plan or scenario may be named
+   by any number of entries.
+2. `plan.symbol` must equal `entry.symbol`. A plan named by any entry cannot
+   change its symbol.
+3. Open and closed plans are both allowed; no time-window check. A scenario
+   side that differs from the entry's trade sides is allowed and flagged in
+   the UI only.
+4. Recording-phase field: set, changed or cleared only while the entry is
+   unreviewed, on the entry page. `journal.create` is unchanged.
+5. A plan or scenario named by any entry cannot be deleted. Deleting the
+   entry drops its link with the row.
+
+### Data model
+
+`journal_entries` gains two columns (migration `0019_…`, generated, plain
+`ALTER TABLE … ADD COLUMN`, no hand edits):
+
+| column               | type             | notes                                     |
+| -------------------- | ---------------- | ----------------------------------------- |
+| `executedPlanId`     | integer nullable | no FK; plan of the same user and symbol   |
+| `executedScenarioId` | integer nullable | no FK; null when `executedPlanId` is null |
+
+Indexes `journal_entries_executed_plan_idx (executedPlanId)` and
+`journal_entries_executed_scenario_idx (executedScenarioId)` for usage
+counts. Add check `executedScenarioId is null or executedPlanId is not null`
+only if drizzle-kit can emit it without a table rebuild; otherwise the
+router enforces it (rule 1).
+
+### Derived values
+
+- Scenario `letter`: `a`, `b`, `c`… by index of the scenario among its
+  plan's scenarios ordered by id (same order as the plan page).
+- `getJournalEntry` adds `executedPlan: { id, createdAt, closedAt } | null`
+  and `executedScenario: { id, letter, name, side, primaryTimeFrame,
+outcome } | null`.
+- `getPlan` adds `executedBy`: entries naming the plan, `{ id, date, sides,
+scenarioId, netPnlUsd, state }` (same derivations as the journal list),
+  sorted by `date` desc; and on each scenario `entryCount`.
+- Side mismatch (client only): the entry's `sides` that differ from the
+  executed scenario's `side`; none → no flag.
+
+### DB functions
+
+- `setJournalEntryExecutedPlan(userId, id, planId | null, scenarioId |
+null)` → writes both columns, bumps `updatedAt`, returns `updatedAt`.
+- `listExecutablePlans(userId, symbol)` → the user's plans on `symbol`, open
+  first by `createdAt` desc, then closed by `closedAt` desc, each with
+  scenarios `{ id, letter, name, side, primaryTimeFrame }` in id order.
+- `countEntriesExecutingPlan(userId, planId)`,
+  `countEntriesExecutingScenario(userId, scenarioId)` for the guards.
+- `getJournalEntry` / `getPlan` extended per Derived values; separate
+  queries, no joins (doc-6 rule).
+
+### tRPC
+
+| procedure                 | input                                                        | notes                                                                                                                                                                                                                      |
+| ------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `journal.executablePlans` | `{ id }`                                                     | `listExecutablePlans(userId, entry.symbol)`; unknown entry → `NOT_FOUND`                                                                                                                                                   |
+| `journal.setExecutedPlan` | `{ id, planId: number \| null, scenarioId: number \| null }` | reviewed → `CONFLICT`; `scenarioId` without `planId` → `BAD_REQUEST`; unknown plan, or scenario not of that plan → `NOT_FOUND`; `plan.symbol ≠ entry.symbol` → `BAD_REQUEST`; `{ null, null }` clears; returns `updatedAt` |
+
+Changed `plan` procedures: `update` with a new `symbol` while
+`countEntriesExecutingPlan > 0` → `CONFLICT`; `delete` while
+`countEntriesExecutingPlan > 0` → `CONFLICT`; `deleteScenario` while
+`countEntriesExecutingScenario > 0` → `CONFLICT`.
+
+### Client
+
+- **Entry before page**: the setups / emotion row becomes a 2×2 grid; row 1
+  `executed plan` and `scenario`, row 2 `setups` and `emotion`. Native
+  selects (`SELECT_CLASS`), save on change via `journal.setExecutedPlan`,
+  invalidate `journal.get`. Plan options from `journal.executablePlans`,
+  label `<day hh:mm of createdAt> · open|closed`; scenario options
+  `<letter> · <name> · <side> <timeframe>`; empty option `—`. Scenario
+  disabled until a plan is chosen; changing the plan sends `scenarioId:
+null`. Under the plan select a `→ open plan` link to `/plans/:id`; under
+  the scenario select the mismatch line in ink, e.g. `≠ trades short` (no
+  win/loss hue). Reviewed: both read-only text, link kept.
+- **Entry after page**: one label line under the actual r formula:
+  `scenario b · long · ✓ triggered` / `✗ invalidated`; plan still open →
+  `scenario b · long · plan still open`; plan without scenario →
+  `plan <day hh:mm> · no scenario`; no plan → nothing.
+- **Plan detail** (`PlanDetail.tsx`, `PlanScenarios.tsx`, `PlanFooter.tsx`):
+  new `executed by` section between scenarios and observations, one row per
+  entry: date · side(s) · scenario letter or `—` · net pnl (toned) · state
+  word · `→` link to `/journal/:id`; omitted when empty. Scenario rows end
+  with `n entries` when `entryCount > 0` and hide their delete. Named plan:
+  symbol input read-only, `delete plan` disabled with `executed by n
+entries`.
+- `/journal` list unchanged.
+
+### Testing
+
+- `server/journal.test.ts`: every `setExecutedPlan` error row; reviewed
+  `CONFLICT`; clear with `{ null, null }`.
+- `server/plan.test.ts`: symbol change, delete and `deleteScenario` →
+  `CONFLICT` when named.
+- `server/journal.db.test.ts`: `listExecutablePlans` filter and order,
+  scenario letters; `getJournalEntry` executed plan/scenario; `getPlan`
+  `executedBy` and `entryCount`; user scoping.
+
 ## Out of scope (v1)
 
-- Linking an entry to a Plan or Scenario; agents reading entries or setups.
+- Linking an entry to several Plans (doc-11); agents reading entries or
+  setups.
 - Account-scoped entries; a trade in several entries; entries without a
   trade.
 - Setup archive, versioning, deleting a setup in use.
