@@ -1,4 +1,9 @@
 import { RichTextEditor } from "@/components/RichTextEditor";
+import {
+  ExecutedOutcomeLine,
+  ExecutedPlanSelects,
+  type ExecutedEntry,
+} from "@/components/journal/ExecutedPlan";
 import { ImageSlot } from "@/components/journal/ImageSlot";
 import {
   AlertDialog,
@@ -106,17 +111,17 @@ const px = (v: string | null) => fmtDecimal(v, 4);
 const emotionLabel = (emotion: Emotion) =>
   emotion === "fomo" ? "FOMO" : emotion;
 
-type Entry = JournalEntryRow & {
-  trades: Trade[];
-  setups: { id: number; name: string }[];
-  exitConditions: JournalEntryExitCondition[];
-  sides: ("long" | "short")[];
-  date: number | null;
-  tradeCount: number;
-  openTradeCount: number;
-  netPnlUsd: number;
-  actualR: number | null;
-};
+type Entry = JournalEntryRow &
+  ExecutedEntry & {
+    trades: Trade[];
+    setups: { id: number; name: string }[];
+    exitConditions: JournalEntryExitCondition[];
+    date: number | null;
+    tradeCount: number;
+    openTradeCount: number;
+    netPnlUsd: number;
+    actualR: number | null;
+  };
 
 function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -317,6 +322,7 @@ function BeforePage({
       </div>
 
       <div className="grid sm:grid-cols-2 gap-6">
+        <ExecutedPlanSelects entry={entry} onSaved={onSaved} />
         <SetupSelect entry={entry} editable={editable} onSaved={onSaved} />
         <label className="space-y-2 block">
           <span className="text-label block">emotion</span>
@@ -428,6 +434,7 @@ function AfterPage({
         <p className="text-label tabular-nums">
           net <Pnl value={entry.netPnlUsd} /> · {formula}
         </p>
+        <ExecutedOutcomeLine entry={entry} />
       </div>
 
       <LinkedTrades entry={entry} editable={unreviewed} />
