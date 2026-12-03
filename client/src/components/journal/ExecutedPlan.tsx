@@ -1,6 +1,7 @@
 import { SELECT_CLASS, fmtDayTime } from "@/lib/ledger";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
+import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 
@@ -39,6 +40,43 @@ const scenarioLabel = (scenario: ScenarioLike) =>
 
 const toId = (value: string) => (value === "" ? null : Number(value));
 
+// A native select whose selected label wraps: the label renders as text and
+// the select sits over it, invisible, so a half-width grid cell never clips
+// a long scenario name.
+function WrappingSelect({
+  value,
+  display,
+  disabled,
+  onChange,
+  children,
+}: {
+  value: number | "";
+  display: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        SELECT_CLASS,
+        "relative block break-words focus-within:border-foreground",
+        disabled && "border-transparent cursor-default"
+      )}
+    >
+      <span aria-hidden>{display}</span>
+      <select
+        value={value}
+        disabled={disabled}
+        onChange={event => onChange(event.target.value)}
+        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default"
+      >
+        {children}
+      </select>
+    </span>
+  );
+}
+
 /** Two grid cells: executed plan and scenario, with the link and mismatch. */
 export function ExecutedPlanSelects({
   entry,
@@ -74,10 +112,8 @@ export function ExecutedPlanSelects({
     ? entry.sides.filter(side => side !== scenario.side)
     : [];
   const busy = !plans || save.isPending;
-  const selectClass = cn(
-    SELECT_CLASS,
-    "disabled:border-transparent disabled:cursor-default"
-  );
+  const planText = plan ? planLabel(plan) : "—";
+  const scenarioText = scenario ? scenarioLabel(scenario) : "—";
 
   return (
     <>
@@ -85,17 +121,17 @@ export function ExecutedPlanSelects({
         <label className="space-y-2 block">
           <span className="text-label block">executed plan</span>
           {editable ? (
-            <select
+            <WrappingSelect
               value={plan?.id ?? ""}
+              display={planText}
               disabled={busy}
-              onChange={event =>
+              onChange={value =>
                 save.mutate({
                   id: entry.id,
-                  planId: toId(event.target.value),
+                  planId: toId(value),
                   scenarioId: null,
                 })
               }
-              className={selectClass}
             >
               <option value="">—</option>
               {(plans ?? []).map(option => (
@@ -103,11 +139,9 @@ export function ExecutedPlanSelects({
                   {planLabel(option)}
                 </option>
               ))}
-            </select>
+            </WrappingSelect>
           ) : (
-            <p className="text-sm py-1.5 tabular-nums">
-              {plan ? planLabel(plan) : "—"}
-            </p>
+            <p className="text-sm py-1.5 tabular-nums">{planText}</p>
           )}
         </label>
         {plan && (
@@ -121,17 +155,17 @@ export function ExecutedPlanSelects({
         <label className="space-y-2 block">
           <span className="text-label block">scenario</span>
           {editable ? (
-            <select
+            <WrappingSelect
               value={scenario?.id ?? ""}
+              display={scenarioText}
               disabled={busy || !plan}
-              onChange={event =>
+              onChange={value =>
                 save.mutate({
                   id: entry.id,
                   planId: plan?.id ?? null,
-                  scenarioId: toId(event.target.value),
+                  scenarioId: toId(value),
                 })
               }
-              className={selectClass}
             >
               <option value="">—</option>
               {scenarios.map(option => (
@@ -139,11 +173,9 @@ export function ExecutedPlanSelects({
                   {scenarioLabel(option)}
                 </option>
               ))}
-            </select>
+            </WrappingSelect>
           ) : (
-            <p className="text-sm py-1.5">
-              {scenario ? scenarioLabel(scenario) : "—"}
-            </p>
+            <p className="text-sm py-1.5">{scenarioText}</p>
           )}
         </label>
         {mismatch.length > 0 && (
