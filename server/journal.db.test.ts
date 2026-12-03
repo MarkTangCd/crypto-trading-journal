@@ -398,4 +398,69 @@ check((await db.getImage(1, otherImage.id)) !== undefined, "other setup's image 
     );
     expect(output).toContain("ok");
   });
+
+  it("links entries to an executed plan and scenario and reads both sides", () => {
+    const output = runCase(
+      "executed-plan",
+      `
+const t = await seed([
+  trade("A", { openTime: 1000 }),
+  trade("B", { openTime: 3000, side: "short" }),
+  trade("C", { openTime: 2000, status: "open", closeTime: null, exitPrice: null }),
+]);
+const p1 = await db.createPlan(1, "BTCUSDT");
+const s1a = await db.addScenario(1, p1.id, { name: "Breakout", side: "long", primaryTimeFrame: "4H" });
+const s1b = await db.addScenario(1, p1.id, { name: "Fade", side: "short", primaryTimeFrame: "1H" });
+const p2 = await db.createPlan(1, "BTCUSDT");
+await db.closePlan(1, p2.id, []);
+const p3 = await db.createPlan(1, "BTCUSDT");
+await db.createPlan(1, "ETHUSDT");
+const foreign = await db.createPlan(2, "BTCUSDT");
+
+const executable = await db.listExecutablePlans(1, "BTCUSDT");
+check(executable.map(plan => plan.id).join(",") === [p3.id, p1.id, p2.id].join(","), "open newest first, then closed", executable);
+check(executable[1].scenarios.map(s => s.letter + s.name + s.side + s.primaryTimeFrame).join("|") === "aBreakoutlong4H|bFadeshort1H", "scenarios with letters", executable[1].scenarios);
+check(executable[0].scenarios.length === 0 && executable[2].closedAt !== null, "empty scenarios, closedAt", executable);
+check((await db.listExecutablePlans(1, "SOLUSDT")).length === 0, "no plans on symbol", null);
+
+const e1 = await db.createJournalEntry(1, [t.A.id]);
+const e2 = await db.createJournalEntry(1, [t.B.id]);
+const e3 = await db.createJournalEntry(1, [t.C.id]);
+const before = await db.getJournalEntry(1, e1.id);
+check(before.executedPlan === null && before.executedScenario === null, "none by default", before);
+
+const updatedAt = await db.setJournalEntryExecutedPlan(1, e1.id, p1.id, s1b.id);
+check(updatedAt instanceof Date, "returns updatedAt", updatedAt);
+await db.setJournalEntryExecutedPlan(1, e2.id, p1.id, null);
+await db.setJournalEntryExecutedPlan(1, e3.id, p1.id, s1b.id);
+check((await db.setJournalEntryExecutedPlan(2, e1.id, null, null)) === undefined, "foreign entry", null);
+
+const entry = await db.getJournalEntry(1, e1.id);
+check(entry.executedPlan.id === p1.id && entry.executedPlan.closedAt === null, "executed plan", entry.executedPlan);
+check(entry.executedScenario.id === s1b.id && entry.executedScenario.letter === "b" && entry.executedScenario.side === "short" && entry.executedScenario.outcome === null, "executed scenario", entry.executedScenario);
+check((await db.getJournalEntry(1, e2.id)).executedScenario === null, "plan without scenario", null);
+
+const plan = await db.getPlan(1, p1.id);
+check(plan.executedBy.map(row => row.id).join(",") === [e2.id, e3.id, e1.id].join(","), "executedBy date desc", plan.executedBy);
+const [byB, byC] = plan.executedBy;
+check(byB.sides.join() === "short" && byB.scenarioId === null && byB.state === "unreviewed" && byB.netPnlUsd === 9.9, "row derived values", byB);
+check(byC.openTradeCount === 1 && byC.scenarioId === s1b.id, "open trade count", byC);
+check(plan.scenarios.map(s => s.entryCount).join(",") === "0,2", "scenario entry counts", plan.scenarios);
+check((await db.getPlan(1, p2.id)).executedBy.length === 0, "unused plan", null);
+
+check((await db.countEntriesExecutingPlan(1, p1.id)) === 3, "plan count", null);
+check((await db.countEntriesExecutingScenario(1, s1b.id)) === 2, "scenario count", null);
+check((await db.countEntriesExecutingScenario(1, s1a.id)) === 0, "unused scenario count", null);
+check((await db.countEntriesExecutingPlan(2, p1.id)) === 0, "foreign count", null);
+
+await db.setJournalEntryExecutedPlan(1, e2.id, null, null);
+check((await db.getJournalEntry(1, e2.id)).executedPlan === null, "cleared", null);
+check((await db.getPlan(1, p1.id)).executedBy.length === 2, "cleared entry leaves executedBy", null);
+
+await db.setJournalEntryExecutedPlan(1, e1.id, foreign.id, null);
+check((await db.getJournalEntry(1, e1.id)).executedPlan === null, "foreign plan never read", null);
+`
+    );
+    expect(output).toContain("ok");
+  });
 });

@@ -949,10 +949,38 @@ export type PlanListItem = Plan & {
   outcomes: (ScenarioOutcome | null)[];
 };
 
-export type PlanDetail = Plan & {
-  scenarios: PlanScenario[];
-  observations: PlanObservation[];
+/** A journal entry naming the plan as its executed plan. */
+export type PlanExecution = Pick<
+  JournalEntryDerived,
+  "date" | "sides" | "netPnlUsd" | "openTradeCount"
+> & {
+  id: number;
+  scenarioId: number | null;
+  state: JournalEntryState;
 };
+
+export type PlanDetail = Plan & {
+  /** entryCount = entries naming the scenario as their executed scenario */
+  scenarios: (PlanScenario & { entryCount: number })[];
+  observations: PlanObservation[];
+  /** date desc */
+  executedBy: PlanExecution[];
+};
+
+export type ExecutableScenario = Pick<
+  PlanScenario,
+  "id" | "name" | "side" | "primaryTimeFrame"
+> & { letter: string };
+
+export type ExecutablePlan = Pick<Plan, "id" | "createdAt" | "closedAt"> & {
+  /** id asc */
+  scenarios: ExecutableScenario[];
+};
+
+/** a, b, c… by position among the plan's scenarios in id order. */
+function scenarioLetter(index: number): string {
+  return String.fromCharCode(97 + index);
+}
 
 export async function getPlanRow(
   userId: number,
@@ -1044,7 +1072,104 @@ export async function getPlan(
     .where(eq(planObservations.planId, planId))
     .orderBy(asc(planObservations.createdAt), asc(planObservations.id));
 
-  return { ...plan, scenarios, observations };
+  const entryRows = await db
+    .select()
+    .from(journalEntries)
+    .where(
+      and(
+        eq(journalEntries.userId, userId),
+        eq(journalEntries.executedPlanId, planId)
+      )
+    );
+  const loaded = await loadJournalEntryLinks(db, userId, entryRows);
+  const executedBy: PlanExecution[] = loaded
+    .map(({ entry, trades: entryTrades }) => {
+      const derived = deriveJournalEntry(entryTrades);
+      return {
+        id: entry.id,
+        date: derived.date,
+        sides: derived.sides,
+        netPnlUsd: derived.netPnlUsd,
+        openTradeCount: derived.openTradeCount,
+        scenarioId: entry.executedScenarioId,
+        state: entry.reviewedAt === null ? "unreviewed" : "reviewed",
+      } satisfies PlanExecution;
+    })
+    .sort(
+      (a, b) =>
+        (b.date ?? Number.NEGATIVE_INFINITY) -
+          (a.date ?? Number.NEGATIVE_INFINITY) || b.id - a.id
+    );
+
+  return {
+    ...plan,
+    scenarios: scenarios.map(scenario => ({
+      ...scenario,
+      entryCount: entryRows.filter(
+        entry => entry.executedScenarioId === scenario.id
+      ).length,
+    })),
+    observations,
+    executedBy,
+  };
+}
+
+/**
+ * The user's plans on `symbol` for the executed plan picker: open plans
+ * newest first, then closed plans by closedAt desc.
+ */
+export async function listExecutablePlans(
+  userId: number,
+  symbol: string
+): Promise<ExecutablePlan[]> {
+  const db = await getDb();
+  if (!db) return [];
+
+  const planRows = await db
+    .select({
+      id: plans.id,
+      createdAt: plans.createdAt,
+      closedAt: plans.closedAt,
+    })
+    .from(plans)
+    .where(and(eq(plans.userId, userId), eq(plans.symbol, symbol)))
+    .orderBy(
+      desc(sql`${plans.closedAt} is null`),
+      desc(plans.closedAt),
+      desc(plans.createdAt),
+      desc(plans.id)
+    );
+  if (planRows.length === 0) return [];
+
+  const scenarioRows = await db
+    .select({
+      id: planScenarios.id,
+      planId: planScenarios.planId,
+      name: planScenarios.name,
+      side: planScenarios.side,
+      primaryTimeFrame: planScenarios.primaryTimeFrame,
+    })
+    .from(planScenarios)
+    .where(
+      inArray(
+        planScenarios.planId,
+        planRows.map(plan => plan.id)
+      )
+    )
+    .orderBy(asc(planScenarios.id));
+
+  return planRows.map(plan => ({
+    ...plan,
+    scenarios: scenarioRows
+      .filter(scenario => scenario.planId === plan.id)
+      .map((scenario, index) => ({
+        id: scenario.id,
+        name: scenario.name,
+        side: scenario.side,
+        primaryTimeFrame: scenario.primaryTimeFrame,
+        letter: scenarioLetter(index),
+      })),
+  }));
 }
 
 export async function createPlan(
@@ -1405,6 +1530,10 @@ export type JournalEntryDetail = JournalEntry &
     exitConditions: JournalEntryExitCondition[];
     /** Null while a trade is open, a planned price is missing, or they are equal */
     actualR: number | null;
+    executedPlan: Pick<Plan, "id" | "createdAt" | "closedAt"> | null;
+    executedScenario:
+      | (ExecutableScenario & Pick<PlanScenario, "outcome">)
+      | null;
   };
 
 export type JournalEntrySummary = {
@@ -1608,6 +1737,7 @@ export async function getJournalEntry(
     .from(journalEntryExitConditions)
     .where(eq(journalEntryExitConditions.entryId, entryId))
     .orderBy(asc(journalEntryExitConditions.id));
+  const executed = await loadExecutedPlan(db, userId, entry);
   return {
     ...entry,
     ...deriveJournalEntry(loaded.trades),
@@ -1615,7 +1745,110 @@ export async function getJournalEntry(
     setups: loaded.setups,
     exitConditions,
     actualR: computeActualR(entry, loaded.trades),
+    ...executed,
   };
+}
+
+/** The entry's executed plan and scenario (with its letter), if any. */
+async function loadExecutedPlan(
+  db: SqliteRemoteDatabase,
+  userId: number,
+  entry: JournalEntry
+): Promise<Pick<JournalEntryDetail, "executedPlan" | "executedScenario">> {
+  const plan =
+    entry.executedPlanId === null
+      ? undefined
+      : await getPlanRow(userId, entry.executedPlanId);
+  if (!plan) return { executedPlan: null, executedScenario: null };
+
+  const scenarioRows = await db
+    .select({
+      id: planScenarios.id,
+      name: planScenarios.name,
+      side: planScenarios.side,
+      primaryTimeFrame: planScenarios.primaryTimeFrame,
+      outcome: planScenarios.outcome,
+    })
+    .from(planScenarios)
+    .where(eq(planScenarios.planId, plan.id))
+    .orderBy(asc(planScenarios.id));
+  const index = scenarioRows.findIndex(
+    scenario => scenario.id === entry.executedScenarioId
+  );
+
+  return {
+    executedPlan: {
+      id: plan.id,
+      createdAt: plan.createdAt,
+      closedAt: plan.closedAt,
+    },
+    executedScenario:
+      index === -1
+        ? null
+        : { ...scenarioRows[index], letter: scenarioLetter(index) },
+  };
+}
+
+/** Returns the new updatedAt, or undefined when the entry is not the user's. */
+export async function setJournalEntryExecutedPlan(
+  userId: number,
+  entryId: number,
+  planId: number | null,
+  scenarioId: number | null
+): Promise<Date | undefined> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const [row] = await db
+    .update(journalEntries)
+    .set({
+      executedPlanId: planId,
+      executedScenarioId: scenarioId,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(eq(journalEntries.id, entryId), eq(journalEntries.userId, userId))
+    )
+    .returning({ updatedAt: journalEntries.updatedAt });
+  return row?.updatedAt;
+}
+
+export async function countEntriesExecutingPlan(
+  userId: number,
+  planId: number
+): Promise<number> {
+  const db = await getDb();
+  if (!db) return 0;
+
+  const [row] = await db
+    .select({ n: count() })
+    .from(journalEntries)
+    .where(
+      and(
+        eq(journalEntries.userId, userId),
+        eq(journalEntries.executedPlanId, planId)
+      )
+    );
+  return row?.n ?? 0;
+}
+
+export async function countEntriesExecutingScenario(
+  userId: number,
+  scenarioId: number
+): Promise<number> {
+  const db = await getDb();
+  if (!db) return 0;
+
+  const [row] = await db
+    .select({ n: count() })
+    .from(journalEntries)
+    .where(
+      and(
+        eq(journalEntries.userId, userId),
+        eq(journalEntries.executedScenarioId, scenarioId)
+      )
+    );
+  return row?.n ?? 0;
 }
 
 /** The account's trades linked to no entry, newest openTime first. */
