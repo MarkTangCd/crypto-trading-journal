@@ -1,4 +1,5 @@
 import { RichTextEditor } from "@/components/RichTextEditor";
+import { PlanExecutedBy } from "@/components/plans/PlanExecutedBy";
 import { PlanFooter } from "@/components/plans/PlanFooter";
 import { PlanObservations } from "@/components/plans/PlanObservations";
 import { PlanScenarios } from "@/components/plans/PlanScenarios";
@@ -82,6 +83,8 @@ export default function PlanDetail() {
   }
 
   const isOpen = plan.closedAt === null;
+  // A plan named by any journal entry keeps its symbol.
+  const executed = plan.executedBy.length > 0;
   const symbol = symbolDraft ?? plan.symbol;
 
   const commitSymbol = () => {
@@ -120,9 +123,15 @@ export default function PlanDetail() {
               onKeyDown={event => {
                 if (event.key === "Enter") event.currentTarget.blur();
               }}
+              readOnly={executed}
+              title={
+                executed
+                  ? `executed by ${plan.executedBy.length} ${plan.executedBy.length === 1 ? "entry" : "entries"}`
+                  : undefined
+              }
               list="plan-detail-symbols"
               aria-label="symbol"
-              className="text-display w-full bg-transparent border-0 border-b border-transparent hover:border-border focus:border-foreground focus:outline-none px-0"
+              className="text-display w-full bg-transparent border-0 border-b border-transparent hover:border-border focus:border-foreground focus:outline-none px-0 read-only:hover:border-transparent read-only:focus:border-transparent"
             />
             <datalist id="plan-detail-symbols">
               {symbolSuggestions?.map(suggestion => (
@@ -166,6 +175,11 @@ export default function PlanDetail() {
         editable={isOpen && !closing}
         showOutcomes={!isOpen}
         onSaved={setSavedAt}
+      />
+
+      <PlanExecutedBy
+        executedBy={plan.executedBy}
+        scenarioIds={plan.scenarios.map(scenario => scenario.id)}
       />
 
       <PlanObservations

@@ -20,6 +20,7 @@ type Outcome = (typeof SCENARIO_OUTCOMES)[number];
 type PlanWithChildren = Plan & {
   scenarios: PlanScenario[];
   observations: PlanObservation[];
+  executedBy: unknown[];
 };
 
 const OUTCOME_LABEL: Record<Outcome, string> = {
@@ -167,6 +168,8 @@ export function PlanFooter({
   const [, setLocation] = useLocation();
   const [deleting, setDeleting] = useState(false);
   const isOpen = plan.closedAt === null;
+  // A plan named by any journal entry cannot be deleted.
+  const executions = plan.executedBy.length;
 
   const invalidate = () => {
     utils.plan.get.invalidate({ id: plan.id });
@@ -239,11 +242,17 @@ export function PlanFooter({
           )}
           <button
             type="button"
+            disabled={executions > 0}
             onClick={() => setDeleting(true)}
-            className="text-label hover:text-foreground"
+            className="text-label hover:text-foreground disabled:opacity-40 disabled:hover:text-label"
           >
             delete plan
           </button>
+          {executions > 0 && (
+            <span className="text-label tabular-nums">
+              executed by {executions} {executions === 1 ? "entry" : "entries"}
+            </span>
+          )}
         </footer>
       )}
 

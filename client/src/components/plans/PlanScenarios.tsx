@@ -14,6 +14,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 type Side = (typeof SCENARIO_SIDES)[number];
+/** entryCount = journal entries naming the scenario as executed */
+type ScenarioWithCount = PlanScenario & { entryCount: number };
 
 // One-click side / timeframe picker, keyboard reachable.
 function Segmented<T extends string>({
@@ -70,13 +72,14 @@ function ScenarioRow({
   onSaved,
 }: {
   planId: number;
-  scenario: PlanScenario;
+  scenario: ScenarioWithCount;
   letter: string;
   editable: boolean;
   showOutcome: boolean;
   onSaved: (at: Date) => void;
 }) {
   const invalidate = useInvalidatePlan(planId);
+  const entries = scenario.entryCount;
   const [nameDraft, setNameDraft] = useState<string | null>(null);
 
   const updateMutation = trpc.plan.updateScenario.useMutation({
@@ -175,18 +178,24 @@ function ScenarioRow({
             label={`scenario ${letter} primary timeframe`}
             disabled={!editable}
           />
-          {editable && (
-            <button
-              type="button"
-              onClick={() =>
-                deleteMutation.mutate({ planId, scenarioId: scenario.id })
-              }
-              disabled={deleteMutation.isPending}
-              aria-label={`delete scenario ${letter}`}
-              className="text-label hover:text-foreground ml-auto"
-            >
-              del
-            </button>
+          {entries > 0 ? (
+            <span className="text-label tabular-nums ml-auto">
+              {entries} {entries === 1 ? "entry" : "entries"}
+            </span>
+          ) : (
+            editable && (
+              <button
+                type="button"
+                onClick={() =>
+                  deleteMutation.mutate({ planId, scenarioId: scenario.id })
+                }
+                disabled={deleteMutation.isPending}
+                aria-label={`delete scenario ${letter}`}
+                className="text-label hover:text-foreground ml-auto"
+              >
+                del
+              </button>
+            )
           )}
         </div>
         <RichTextEditor
@@ -297,7 +306,7 @@ export function PlanScenarios({
   onSaved,
 }: {
   planId: number;
-  scenarios: PlanScenario[];
+  scenarios: ScenarioWithCount[];
   editable: boolean;
   /** Only for a closed plan; outcomes stay hidden while open */
   showOutcomes: boolean;
