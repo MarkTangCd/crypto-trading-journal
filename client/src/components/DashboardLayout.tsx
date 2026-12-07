@@ -3,67 +3,17 @@ import {
   SidebarContent,
   SidebarHeader,
   SidebarInset,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
   SidebarProvider,
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useIsMobile } from "@/hooks/useMobile";
 import { usePlugins } from "@/hooks/usePlugins";
-import { PLUGINS, type PluginId } from "@shared/plugins";
-import {
-  BarChart3,
-  Blocks,
-  BookOpen,
-  FileText,
-  Flag,
-  NotebookPen,
-  NotebookTabs,
-  PanelLeft,
-  Settings,
-  Sparkles,
-  TrendingUp,
-  Wallet,
-  Wrench,
-  type LucideIcon,
-} from "lucide-react";
+import { PanelLeft, TrendingUp } from "lucide-react";
 import { AccountSwitcher } from "./AccountSwitcher";
+import { buildNavEntries, findActiveLeaf, SidebarNav } from "./SidebarNav";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
-
-type MenuItem = { icon: LucideIcon; label: string; path: string };
-
-const BASE_MENU_ITEMS: MenuItem[] = [
-  { icon: BarChart3, label: "Dashboard", path: "/" },
-  { icon: Flag, label: "Goals", path: "/goals" },
-  { icon: NotebookPen, label: "Plans", path: "/plans" },
-  { icon: FileText, label: "Trades", path: "/trades" },
-  { icon: BookOpen, label: "Journal", path: "/journal" },
-  { icon: Sparkles, label: "Pre-Trade", path: "/pre-trade" },
-  { icon: Wallet, label: "Accounts", path: "/accounts" },
-  { icon: Wrench, label: "Tools", path: "/tools" },
-  { icon: Blocks, label: "Plugins", path: "/plugins" },
-  { icon: Settings, label: "Settings", path: "/settings" },
-];
-
-const PLUGIN_ICONS: Record<PluginId, LucideIcon> = { ltar: NotebookTabs };
-
-// Enabled plugins slot in after Journal, in catalogue order.
-function buildMenuItems(isEnabled: (id: PluginId) => boolean): MenuItem[] {
-  const pluginItems = PLUGINS.filter(p => isEnabled(p.id)).map(p => ({
-    icon: PLUGIN_ICONS[p.id],
-    label: p.name,
-    path: p.path,
-  }));
-  const at = BASE_MENU_ITEMS.findIndex(item => item.path === "/journal") + 1;
-  return [
-    ...BASE_MENU_ITEMS.slice(0, at),
-    ...pluginItems,
-    ...BASE_MENU_ITEMS.slice(at),
-  ];
-}
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
 const DEFAULT_WIDTH = 260;
@@ -108,26 +58,14 @@ function DashboardLayoutContent({
   children,
   setSidebarWidth,
 }: DashboardLayoutContentProps) {
-  const [location, setLocation] = useLocation();
+  const [location] = useLocation();
   const { state, toggleSidebar } = useSidebar();
   const { isEnabled } = usePlugins();
-  const menuItems = buildMenuItems(isEnabled);
+  const navEntries = buildNavEntries(isEnabled);
+  const activeLeaf = findActiveLeaf(navEntries, location);
   const isCollapsed = state === "collapsed";
   const [isResizing, setIsResizing] = useState(false);
   const sidebarRef = useRef<HTMLDivElement>(null);
-  // Pick the menu item whose path is the longest prefix of the current
-  // location, so Trades stays active on detail pages like `/trades/:id`.
-  const activeMenuItem = menuItems
-    .filter(item =>
-      item.path === "/"
-        ? location === "/"
-        : location === item.path || location.startsWith(item.path + "/")
-    )
-    .reduce<MenuItem | null>(
-      (best, item) =>
-        best && best.path.length >= item.path.length ? best : item,
-      null
-    );
   const isMobile = useIsMobile();
 
   // Live width tracked during drag without triggering React re-renders.
@@ -215,26 +153,7 @@ function DashboardLayoutContent({
           )}
 
           <SidebarContent className="gap-0">
-            <SidebarMenu className="px-2 py-1">
-              {menuItems.map(item => {
-                const isActive = item === activeMenuItem;
-                return (
-                  <SidebarMenuItem key={item.path}>
-                    <SidebarMenuButton
-                      isActive={isActive}
-                      onClick={() => setLocation(item.path)}
-                      tooltip={item.label}
-                      className={`h-10 transition-all font-normal`}
-                    >
-                      <item.icon
-                        className={`h-4 w-4 ${isActive ? "text-primary" : ""}`}
-                      />
-                      <span>{item.label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
+            <SidebarNav entries={navEntries} activeLeaf={activeLeaf} />
           </SidebarContent>
         </Sidebar>
         <div
@@ -255,7 +174,7 @@ function DashboardLayoutContent({
               <div className="flex items-center gap-3">
                 <div className="flex flex-col gap-1">
                   <span className="tracking-tight text-foreground">
-                    {activeMenuItem?.label ?? "Menu"}
+                    {activeLeaf?.label ?? "Menu"}
                   </span>
                 </div>
               </div>
